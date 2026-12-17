@@ -2,6 +2,9 @@ package com.aivideostudio
 
 import android.net.Uri
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.util.Base64
 import android.webkit.JavascriptInterface
@@ -33,6 +36,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var pickMedia: ActivityResultLauncher<Array<String>>
     private lateinit var createDocument: ActivityResultLauncher<String>
+    private lateinit var requestNotificationPermission: ActivityResultLauncher<String>
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingBytes: ByteArray? = null
     private var pendingNativeFile: File? = null
@@ -52,6 +56,9 @@ class MainActivity : ComponentActivity() {
         }
         selectedMediaUri = savedInstanceState?.getString("selectedMediaUri")?.let(Uri::parse)
             ?: getSharedPreferences("media_selection", MODE_PRIVATE).getString("selected_uri", null)?.let(Uri::parse)
+        requestNotificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) notifyWeb("Export continues, but notifications are disabled. Keep the app open to monitor progress or enable notifications in Android Settings.")
+        }
         createDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
             val bytes = pendingBytes
             val file = pendingNativeFile ?: getSharedPreferences("media_selection", MODE_PRIVATE)
@@ -182,6 +189,9 @@ class MainActivity : ComponentActivity() {
         val request = OneTimeWorkRequestBuilder<NativeExportWorker>().setInputData(data).build()
         getSharedPreferences("media_selection", MODE_PRIVATE).edit().putString("native_work_id", request.id.toString()).apply()
         WorkManager.getInstance(this).enqueueUniqueWork(NativeExportWorker.UNIQUE, ExistingWorkPolicy.KEEP, request)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         notifyWeb("Native Android export queued. Progress and cancellation are available in the notification.")
     }
 

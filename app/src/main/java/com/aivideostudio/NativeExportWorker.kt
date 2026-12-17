@@ -46,13 +46,11 @@ class NativeExportWorker(appContext: Context, params: WorkerParameters) : Corout
             if (end > metadata.first + 250) return fail("Trim end exceeds source duration.")
             val effects = mutableListOf<Effect>()
             if (width > 0) {
-                val w = if (width % 2 == 0) width else width - 1
-                val h0 = (w.toDouble() * metadata.third / metadata.second).roundToInt().coerceAtLeast(2)
-                val h = if (h0 % 2 == 0) h0 else h0 - 1
-                effects.add(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT))
+                val dimensions = NativeExportSizing.outputDimensions(width, metadata.second, metadata.third)
+                effects.add(Presentation.createForWidthAndHeight(dimensions.first, dimensions.second, Presentation.LAYOUT_SCALE_TO_FIT))
             }
+            val bitrate = NativeExportSizing.requestedVideoBitrate(targetMb, end - start, mute)
             val bytes = if (targetMb > 0) (targetMb * 1_000_000).toLong() else 0L
-            val bitrate = if (bytes > 0) ((((bytes * 8.0 * .90) / ((end-start)/1000.0)) - if (mute) 0.0 else 128_000.0).toLong().coerceIn(150_000,20_000_000)).toInt() else null
             val clipping = MediaItem.ClippingConfiguration.Builder().setStartPositionMs(start).setEndPositionMs(end).build()
             val edited = EditedMediaItem.Builder(MediaItem.Builder().setUri(uri).setClippingConfiguration(clipping).build())
                 .setRemoveAudio(mute).setEffects(Effects(emptyList(), effects)).build()
