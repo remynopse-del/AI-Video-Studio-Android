@@ -35,3 +35,11 @@ GitHub Actions publishes `studio/` to GitHub Pages. Enable Pages with source **G
 
 ## Limits
 FFmpeg.wasm can be memory-intensive on phones. Generative AI currently supports still images only and requires a separately running ComfyUI server plus an API-format workflow. This app does not ship a model or provide free hosted GPU compute.
+
+
+### No-GPU Android processing
+- Android builds include an initial native Media3 MP4 export path, exposed as **Native Android MP4 export** when a video is selected in the Android app. It re-exports the selected clip using Android's media codec pipeline and saves through the Android document picker.
+- The existing browser/PWA FFmpeg.wasm path remains available for GIF and compatibility exports. It still has higher memory overhead on phones.
+- Optional anonymous AI Horde image-to-image editing is available in the editor after explicit upload consent. It uses community volunteer workers; queues and availability are not guaranteed.
+- ComfyUI/Colab remains an optional self-hosted GPU path, not a requirement for local editing.
+- See [No-GPU architecture research](../docs/NO_GPU_ARCHITECTURE.md) (from the studio folder) for design decisions, upstream issue references and limitations.
