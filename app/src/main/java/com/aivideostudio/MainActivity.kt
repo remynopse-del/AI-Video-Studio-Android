@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity() {
                     notifyWeb("This file is too large for the WebView save bridge. Use the browser download link or native MP4 export.")
                     return
                 }
-                val safeName = name.substringAfterLast('/').substringAfterLast('\\\\')
+                val safeName = name.replace(92.toChar(), '/').substringAfterLast('/')
                     .replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "open-media-export" }
                 runOnUiThread {
                     pendingBytes = bytes
