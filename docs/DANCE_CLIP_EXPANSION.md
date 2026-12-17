@@ -18,4 +18,4 @@ python tools/dance_clip_expand.py input.mp4 output.mp4 \
   --extend 5 --dance-start 15.6 --dance-end 20.6 --outro-start 20.6
 ```
 
-Dependencies: Python 3, OpenCV, NumPy and FFmpeg with libx264/AAC support.
+Dependencies: Python 3 and FFmpeg with ffprobe, libx264 and AAC support. The implementation uses FFmpeg filters for faster CPU processing.
