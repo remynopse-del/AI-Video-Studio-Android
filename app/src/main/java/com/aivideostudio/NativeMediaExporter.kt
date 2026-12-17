@@ -9,6 +9,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
+import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.VideoEncoderSettings
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
@@ -47,7 +49,7 @@ class NativeMediaExporter(
         }
     }
 
-    fun exportMp4(uri: Uri, startMs: Long, endMs: Long, outputWidth: Int, removeAudio: Boolean) {
+    fun exportMp4(uri: Uri, startMs: Long, endMs: Long, outputWidth: Int, removeAudio: Boolean, targetSizeMb: Double) {
         if (transformer != null) {
             onFailure("An export is already running.")
             return
@@ -77,6 +79,13 @@ class NativeMediaExporter(
             )
         }
 
+        val targetBytes = if (targetSizeMb > 0.0) (targetSizeMb.coerceIn(1.0, 500.0) * 1_000_000.0).toLong() else 0L
+        val durationSeconds = (endMs - startMs) / 1000.0
+        val requestedVideoBitrate = if (targetBytes > 0L) {
+            val audioBudget = if (removeAudio) 0.0 else 128_000.0
+            (((targetBytes * 8.0 * 0.90) / durationSeconds) - audioBudget).toLong().coerceIn(150_000L, 20_000_000L).toInt()
+        } else null
+
         val output = File(appContext.cacheDir, "native-export-${System.currentTimeMillis()}.mp4")
         outputFile = output
         val clipping = MediaItem.ClippingConfiguration.Builder()
@@ -93,7 +102,15 @@ class NativeMediaExporter(
             .build()
 
         onStatus("Preparing Android Media3 export…")
-        val active = Transformer.Builder(appContext)
+        val transformerBuilder = Transformer.Builder(appContext)
+        if (requestedVideoBitrate != null) {
+            val encoderFactory = DefaultEncoderFactory.Builder(appContext)
+                .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(requestedVideoBitrate).build())
+                .build()
+            transformerBuilder.setEncoderFactory(encoderFactory)
+            onStatus("Target " + targetSizeMb + " MB · requesting about " + (requestedVideoBitrate / 1000) + " kbps video. Actual size depends on device encoder.")
+        }
+        val active = transformerBuilder
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(
                     composition: androidx.media3.transformer.Composition,
@@ -103,7 +120,10 @@ class NativeMediaExporter(
                     transformer = null
                     outputFile = null
                     if (output.exists() && output.length() > 0L) {
-                        onStatus("Export complete · ${String.format("%.2f", output.length() / 1048576.0)} MB")
+                        val actualBytes = output.length()
+                        val actualMb = actualBytes / 1_000_000.0
+                        val sizeNote = if (targetBytes > 0L && actualBytes > targetBytes) " · target exceeded (hardware encoder may ignore bitrate)" else if (targetBytes > 0L) " · within requested target" else ""
+                        onStatus("Export complete · " + String.format("%.2f", actualMb) + " MB" + sizeNote)
                         onComplete(output)
                     } else {
                         output.delete()
