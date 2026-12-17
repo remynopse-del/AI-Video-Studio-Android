@@ -23,7 +23,7 @@ jobs:
           node --check app/src/main/assets/studio/app.js
           node --check studio/app.js
           cmp -s studio/app.js app/src/main/assets/studio/app.js
-          node -e "const fs=require('fs'); const ids=['file','run','message','save','preview','filemeta','prompt','format','bright','contrast','target','endpoint','accessToken','checkpoint','workflow','aiMessage','aiPrompt','negativePrompt','loadStarter','aiRun']; for (const file of ['studio/index.html','app/src/main/assets/studio/index.html']) { const html=fs.readFileSync(file,'utf8'); const missing=ids.filter(id=>!html.includes('id=\\\"'+id+'\\\"')); if(missing.length) throw new Error(file+' is missing editor controls: '+missing.join(', ')); }"
+          node -e "const fs=require('fs'); const ids=['file','run','message','save','preview','filemeta','prompt','format','bright','contrast','target','endpoint','accessToken','checkpoint','workflow','aiMessage','aiPrompt','negativePrompt','loadStarter','aiRun']; for (const file of ['studio/index.html','app/src/main/assets/studio/index.html']) { const html=fs.readFileSync(file,'utf8'); const q=String.fromCharCode(34); const missing=ids.filter(id=>!html.includes('id='+q+id+q)); if(missing.length) throw new Error(file+' is missing editor controls: '+missing.join(', ')); }"
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
