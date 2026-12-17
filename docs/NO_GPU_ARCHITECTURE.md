@@ -4,7 +4,7 @@ Updated: 2026-12-17
 
 ## Current product behavior
 
-- The Android app remains a WebView wrapper around the PWA editor.
+- The Android app remains a WebView wrapper around the PWA editor. GIF import now uses an image preview and parses frame delays directly from the GIF stream, avoiding unsupported HTMLVideoElement GIF playback.
 - Browser-local still-image edits use Canvas.
 - GIF and MP4 exports use FFmpeg.wasm and have memory/performance limits on mobile.
 - ComfyUI remains an optional self-hosted image-to-image path; the existing Colab launcher requires CUDA and is GPU-only.
@@ -68,7 +68,7 @@ Keep as an advanced self-hosted option. The existing Colab notebook checks for C
 1. Validate the new native Media3 path in CI and on real Android devices; add bitrate/target-size controls only with clear best-effort guarantees because hardware encoders can ignore requested settings.
 2. Add WorkManager export jobs with persisted URI grants, durable progress state, notification controls and process-death recovery.
 3. Implement engine routing and format/codec capability checks so MP4 can use Media3 while GIF and unsupported formats stay on the FFmpeg compatibility path.
-4. Keep PWA/browser export as a compatibility path with conservative memory limits.
+4. Persist source document URI grants with the Storage Access Framework; durable WorkManager export jobs and output recovery remain the next native reliability milestone.\n5. Keep PWA/browser export as a compatibility path with conservative memory limits.
 5. Add device tests for H.264/AAC MP4, VFR screen recordings, portrait clips, low-resolution clips, large files and cancellation.
 6. Add an optional Cloudflare Worker only after validating a currently free image-to-image model and its request limits.
 
