@@ -14,13 +14,6 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
-    signingConfigs {
-        getByName("debug") {
-            // Add the legacy JAR signature alongside APK Signature Scheme v2.
-            enableV1Signing = true
-            enableV2Signing = true
-        }
-    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

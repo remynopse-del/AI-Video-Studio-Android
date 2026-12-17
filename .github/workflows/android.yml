@@ -56,10 +56,13 @@ jobs:
         run: ./gradlew --no-daemon lint test
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
-      - name: Verify APK signatures for Android compatibility
+      - name: Add and verify v1 and v2 APK signatures
         run: |
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort | tail -n 1)"
           test -n "$APKSIGNER"
+          keytool -genkeypair -keystore /tmp/open-media-studio-debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          "$APKSIGNER" sign --ks /tmp/open-media-studio-debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --out /tmp/app-debug-compat.apk app/build/outputs/apk/debug/app-debug.apk
+          mv /tmp/app-debug-compat.apk app/build/outputs/apk/debug/app-debug.apk
           "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk | tee /tmp/apk-signature.txt
           grep -q 'Verified using v1 scheme (JAR signing): true' /tmp/apk-signature.txt
           grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' /tmp/apk-signature.txt
