@@ -46,18 +46,23 @@ class MainActivity : ComponentActivity() {
             val file = pendingNativeFile
             pendingBytes = null
             pendingNativeFile = null
+            var saved = false
             if (uri != null) {
                 try {
-                    contentResolver.openOutputStream(uri)?.use { output ->
+                    val output = contentResolver.openOutputStream(uri) ?: throw IOException("The document provider did not open an output stream.")
+                    output.use {
                         when {
-                            bytes != null -> output.write(bytes)
-                            file != null -> file.inputStream().use { input -> input.copyTo(output) }
+                            bytes != null -> it.write(bytes)
+                            file != null -> file.inputStream().use { input -> input.copyTo(it) }
                         }
                     }
-                } catch (_: IOException) { }
+                    saved = true
+                } catch (error: Exception) {
+                    notifyWeb("Could not save the export: ${error.message ?: "storage error"}.")
+                }
             }
-            file?.delete()
-            notifyWeb(if (uri != null) "Export saved." else "Export save cancelled.")
+            if (saved) file?.delete()
+            notifyWeb(if (saved) "Export saved." else if (uri == null) "Export save cancelled." else "Export was not saved; the temporary output was retained where possible.")
         }
 
         nativeExporter = NativeMediaExporter(
