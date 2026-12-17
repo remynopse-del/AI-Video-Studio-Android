@@ -103,7 +103,7 @@ class NativeMediaExporter(
                     transformer = null
                     outputFile = null
                     if (output.exists() && output.length() > 0L) {
-                        onStatus("Export complete · ${String.format("%.2f", output.length / 1048576.0)} MB")
+                        onStatus("Export complete · ${String.format("%.2f", output.length() / 1048576.0)} MB")
                         onComplete(output)
                     } else {
                         output.delete()
