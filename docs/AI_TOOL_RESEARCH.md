@@ -138,3 +138,24 @@ Reference: https://research.google.com/colaboratory/faq.html
 - Real-ESRGAN ncnn Vulkan: https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan
 - Video2X licence/dependencies: https://github.com/k4yt3x/video2x
 - Google Colab resource limits: https://research.google.com/colaboratory/faq.html
+
+## AI Horde masked inpainting and cancellation integration (2026-12-17)
+
+The browser and Android editor now expose an optional painted-mask path for AI Horde image edits. The mask is drawn on a canvas at the same resized dimensions as the WebP source image; white brush strokes mark the region to regenerate and black remains protected. The request switches from `source_processing: img2img` to `source_processing: inpainting` and supplies the WebP mask as `source_mask`. The source image and mask are only submitted after the existing explicit consent checkbox is selected.
+
+The editor also exposes cancellation using `DELETE /api/v2/generate/status/{id}`. Cancellation removes waiting work, but the service documentation warns that work already assigned to a volunteer worker may finish and may still be charged. Therefore the UI reports cancellation as a request, not a guarantee that all processing has stopped.
+
+Compatibility notes:
+- AI Horde documents `source_mask` as a base64-encoded WebP mask for inpainting/outpainting; if omitted, the mask must be embedded in the source image alpha channel.
+- The editor sends the painted mask separately, so it does not depend on alpha-channel mask encoding.
+- Masked requests can be skipped when volunteer workers do not support painting; a queue timeout or unsupported-worker response remains possible.
+- Anonymous requests remain lowest priority. This integration is not a free GPU running on the Android phone; remote volunteer capacity and model support vary.
+- The editor limits the uploaded source image to 1024 px on its longest side and aligns working dimensions to 64-pixel increments. Mask and source dimensions are kept identical.
+- A changed source image invalidates the old mask in the UI. Users should review the painted area carefully before submitting.
+
+Primary references:
+- AI Horde API endpoint catalogue: https://aihorde.net/api/ (POST generate/async, GET generate/check, GET generate/status, DELETE generate/status).
+- AI Horde image-to-image guide: https://api.stablehorde.net/docs/image/learn/img2img/
+- AI Horde API integration guide: https://github.com/Haidra-Org/AI-Horde/blob/main/README_integration.md
+- AI Horde generation request schema documents `source_mask` as base64 WebP and `source_processing` modes: https://horde-sdk.readthedocs.io/en/latest/reference/api/horde_sdk/ai_horde_api/apimodels/generate/async_/
+- Cancellation semantics: https://haidra-org.github.io/AI-Horde/how-to/send_text_generation_requests/ (the image API also exposes DELETE on generate/status; assigned work may still finish).
