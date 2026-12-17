@@ -20,6 +20,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.*
 import java.io.File
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @UnstableApi
@@ -64,7 +65,7 @@ class NativeExportWorker(appContext: Context, params: WorkerParameters) : Corout
             setProgress(androidx.work.Data.Builder().putInt(KEY_PROGRESS,100).build())
             postCompletionNotification(actual, note)
             return Result.success(androidx.work.Data.Builder().putString(KEY_OUTPUT,output.absolutePath)
-                .putString(KEY_STATUS,"Export complete · "+String.format("%.2f",actual)+" MB."+note).build())
+                .putString(KEY_STATUS,"Export complete · "+String.format(Locale.US,"%.2f",actual)+" MB."+note).build())
         } catch (e: CancellationException) {
             withContext(NonCancellable+Dispatchers.Main.immediate) { runCatching { active?.cancel() }; active=null }
             output.delete(); throw e
@@ -123,7 +124,7 @@ class NativeExportWorker(appContext: Context, params: WorkerParameters) : Corout
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setContentTitle("Export ready to save")
-            .setContentText("MP4 complete · " + String.format("%.2f", actualMb) + " MB." + sizeNote + " Open the app to save it.")
+            .setContentText("MP4 complete · " + String.format(Locale.US,"%.2f", actualMb) + " MB." + sizeNote + " Open the app to save it.")
             .setContentIntent(open)
             .setAutoCancel(true)
             .setOngoing(false)

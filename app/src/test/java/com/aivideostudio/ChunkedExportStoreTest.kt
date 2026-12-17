@@ -52,6 +52,28 @@ class ChunkedExportStoreTest {
         assertEquals("hello", store.finish(id)!!.first.readText())
     }
 
+    @Test fun onlyOneChunkedExportCanBeActiveAtATime() {
+        val first = store.begin("first.mp4", 5L)!!
+        assertNull(store.begin("second.mp4", 5L))
+        assertTrue(store.append(first, Base64.getEncoder().encodeToString("hello".toByteArray())))
+        assertEquals("hello", store.finish(first)!!.first.readText())
+    }
+
+    @Test fun malformedChunkAbortsAndRemovesPartialFile() {
+        val id = store.begin("broken.mp4", 5L)!!
+        assertFalse(store.append(id, "not-base64!"))
+        assertFalse(store.isActive())
+        assertTrue(directory.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test fun stalePartialFilesAreCleanedWithoutDeletingRecentOnes() {
+        val stale = File(directory, "old.part").apply { writeText("old"); setLastModified(1_000L) }
+        val recent = File(directory, "recent.part").apply { writeText("new"); setLastModified(3_000L) }
+        store.cleanupStaleParts(2_000L)
+        assertFalse(stale.exists())
+        assertTrue(recent.exists())
+    }
+
     @Test fun rejectsOversizedAndZeroByteRequests() {
         assertNull(store.begin("zero.mp4", 0L))
         assertNull(store.begin("large.mp4", 1025L))

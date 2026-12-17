@@ -35,6 +35,7 @@ class ChunkedExportStore(
             outputName = safeName(name)
             id
         } catch (_: Exception) {
+            runCatching { stream?.close() }
             file.delete()
             clearState()
             null

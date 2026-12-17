@@ -50,3 +50,8 @@ See [No-GPU architecture research](docs/NO_GPU_ARCHITECTURE.md) for the Media3/F
 - Completed MP4s remain in app-private storage until saved through Android's document picker. Dismissing the picker does not discard the output.
 - Android WebView saves large GIF/MP4 files through bounded 256 KiB chunks into a private temporary file, then copies the completed file through the document picker. Incomplete temporary files are cleaned on cancellation or after the stale-file retention window.
 - Media3 exports restart from the beginning after process interruption; they are not frame-checkpoint resumable. Android 15+ media-processing foreground services are time-limited, and Android 16 job quotas still apply to WorkManager-backed jobs.
+
+
+## Security and dependency maintenance
+
+GitHub CodeQL scans Kotlin/Java, JavaScript and Python, and Dependabot checks Gradle, GitHub Actions and backend Python dependencies weekly. See [third-party notices](THIRD_PARTY_NOTICES.md) for dependency licensing notes. The repository currently does not declare a project-wide source-code licence; a maintainer must choose one before redistribution rights can be assumed.

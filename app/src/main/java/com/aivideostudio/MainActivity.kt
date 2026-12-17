@@ -205,7 +205,8 @@ class MainActivity : ComponentActivity() {
                             .remove("native_work_id").apply()
                         pendingNativeFile = file
                         pendingNativeFileName = name
-                        notifyWeb("Export ready to save. Choose a location for your MP4.")
+                        val exportStatus = info.outputData.getString(NativeExportWorker.KEY_STATUS) ?: "Export complete."
+                        notifyWeb(exportStatus + " Export ready to save. Choose a location for your MP4.")
                         webView.post { promptSaveNativeFile(file, name) }
                     }
                     WorkInfo.State.FAILED -> {
