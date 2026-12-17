@@ -19,6 +19,7 @@ import androidx.webkit.WebViewAssetLoader
 import java.io.File
 import java.io.IOException
 
+@UnstableApi
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var pickMedia: ActivityResultLauncher<Array<String>>
