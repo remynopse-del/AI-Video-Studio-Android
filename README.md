@@ -59,4 +59,4 @@ This repository contains the Android client starter and CI build workflow only. 
 - The existing browser/PWA FFmpeg.wasm path remains available for GIF and compatibility exports. It still has higher memory overhead on phones.
 - Optional anonymous AI Horde image-to-image editing is available in the editor after explicit upload consent. It uses community volunteer workers; queues and availability are not guaranteed.
 - ComfyUI/Colab remains an optional self-hosted GPU path, not a requirement for local editing.
-- See [No-GPU architecture research](../docs/NO_GPU_ARCHITECTURE.md) (from the studio folder) for design decisions, upstream issue references and limitations.
+- See [No-GPU architecture research](docs/NO_GPU_ARCHITECTURE.md) (from the studio folder) for design decisions, upstream issue references and limitations.
