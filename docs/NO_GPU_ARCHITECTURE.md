@@ -79,3 +79,12 @@ Keep as an advanced self-hosted option. The existing Colab notebook checks for C
 - Cloudflare's free allocation can be exhausted and is not a guarantee of free image editing for every model.
 - Native Media3 export is wired into the Android UI for short MP4 clips, but it has not yet been verified on a physical device. The main editor's general FFmpeg.wasm path remains available; durable background jobs are not yet native; target-size compression is now a best-effort bitrate request and must be validated on physical devices.
 - No CI build result or physical-device result should be described as verified until the corresponding workflow/test actually passes.
+
+
+## Current native export architecture
+
+Native MP4 exports are scheduled with WorkManager as foreground work. The source document URI grant is persisted, progress and cancellation are exposed in a notification, and the worker writes to app-private persistent storage. A completion notification opens the app to save the output via the Storage Access Framework. Process interruption restarts an export from the beginning; it cannot resume from a frame checkpoint.
+
+Large WebView-generated GIF/MP4 files use bounded 256 KiB chunks into app-private storage before the document picker copies them to a user-selected destination. Incomplete chunk files are removed on cancellation or after 24 hours.
+
+Remaining verification is physical-device testing across MediaCodec implementations, low-storage conditions, orientation, app process death and Android 13–16 foreground-service rules.

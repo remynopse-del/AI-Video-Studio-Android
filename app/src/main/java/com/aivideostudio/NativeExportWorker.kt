@@ -62,6 +62,7 @@ class NativeExportWorker(appContext: Context, params: WorkerParameters) : Corout
             val actual = output.length()/1_000_000.0
             val note = if (bytes > 0 && output.length() > bytes) " Target exceeded; the hardware encoder may ignore bitrate." else ""
             setProgress(androidx.work.Data.Builder().putInt(KEY_PROGRESS,100).build())
+            postCompletionNotification(actual, note)
             return Result.success(androidx.work.Data.Builder().putString(KEY_OUTPUT,output.absolutePath)
                 .putString(KEY_STATUS,"Export complete · "+String.format("%.2f",actual)+" MB."+note).build())
         } catch (e: CancellationException) {
@@ -112,6 +113,24 @@ class NativeExportWorker(appContext: Context, params: WorkerParameters) : Corout
         } catch(_:Exception){null} finally {r.release()}
     }
 
+    private fun postCompletionNotification(actualMb: Double, sizeNote: String) {
+        val context = applicationContext
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val open = PendingIntent.getActivity(
+            context, 4104, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle("Export ready to save")
+            .setContentText("MP4 complete · " + String.format("%.2f", actualMb) + " MB." + sizeNote + " Open the app to save it.")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setOngoing(false)
+            .build()
+        manager.notify(COMPLETION_NOTIFICATION_ID, notification)
+    }
+
     private fun foregroundInfo(progress:Int,message:String):ForegroundInfo {
         val ctx=applicationContext
         val nm=ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -131,6 +150,7 @@ class NativeExportWorker(appContext: Context, params: WorkerParameters) : Corout
         const val KEY_WIDTH="output_width"; const val KEY_MUTE="remove_audio"; const val KEY_TARGET="target_size_mb"
         const val KEY_PROGRESS="progress"; const val KEY_OUTPUT="output_path"; const val KEY_STATUS="status"; const val KEY_ERROR="error"
         private const val CHANNEL="media_exports"; private const val NOTIFICATION_ID=4101
+        const val COMPLETION_NOTIFICATION_ID=4104
         private const val ACTION_CANCEL="com.aivideostudio.CANCEL_NATIVE_EXPORT"
     }
 }

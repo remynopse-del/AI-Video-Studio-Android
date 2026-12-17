@@ -42,3 +42,11 @@ The `backend/` folder contains an experimental FastAPI adapter for a separately 
 ## Architecture notes
 
 See [No-GPU architecture research](docs/NO_GPU_ARCHITECTURE.md) for the Media3/FFmpeg split, upstream compatibility issues and planned durable background export work.
+
+
+### Background and large-file saving
+
+- Android MP4 exports run as persisted WorkManager foreground work with a progress/cancel notification and a separate completion notification. The app can reopen the completed file after Activity recreation and prompt the user to save it.
+- Completed MP4s remain in app-private storage until saved through Android's document picker. Dismissing the picker does not discard the output.
+- Android WebView saves large GIF/MP4 files through bounded 256 KiB chunks into a private temporary file, then copies the completed file through the document picker. Incomplete temporary files are cleaned on cancellation or after the stale-file retention window.
+- Media3 exports restart from the beginning after process interruption; they are not frame-checkpoint resumable. Android 15+ media-processing foreground services are time-limited, and Android 16 job quotas still apply to WorkManager-backed jobs.

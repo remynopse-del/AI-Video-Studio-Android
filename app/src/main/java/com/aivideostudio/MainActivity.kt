@@ -29,9 +29,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
-import java.util.UUID
 
 @UnstableApi
 class MainActivity : ComponentActivity() {
@@ -46,13 +44,7 @@ class MainActivity : ComponentActivity() {
     @Volatile private var selectedMediaUri: Uri? = null
     @Volatile private var savePromptLaunched = false
     @Volatile private var nativeExportBusy = false
-    private val chunkSaveLock = Any()
-    private var chunkSaveId: String? = null
-    private var chunkSaveFile: File? = null
-    private var chunkSaveStream: FileOutputStream? = null
-    private var chunkSaveExpectedBytes = 0L
-    private var chunkSaveReceivedBytes = 0L
-    private var chunkSaveName = ""
+    private val chunkedExportStore by lazy { ChunkedExportStore(File(filesDir, "exports")) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,6 +100,8 @@ class MainActivity : ComponentActivity() {
                     if (error == null) {
                         if (file != null) {
                             file.delete()
+                            (getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager)
+                                .cancel(NativeExportWorker.COMPLETION_NOTIFICATION_ID)
                             pendingNativeFile = null
                             pendingNativeFileName = null
                             getSharedPreferences("media_selection", MODE_PRIVATE).edit()
@@ -256,30 +250,20 @@ class MainActivity : ComponentActivity() {
 
     private fun cleanupStalePartialExports() {
         val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
-        File(filesDir, "exports").listFiles()?.filter { it.name.endsWith(".part") && it.lastModified() < cutoff }?.forEach { it.delete() }
+        chunkedExportStore.cleanupStaleParts(cutoff)
     }
 
     private fun safeExportName(name: String): String =
         name.replace(92.toChar(), '/').substringAfterLast('/')
             .replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "open-media-export" }
 
-    private fun abortChunkSaveLocked() {
-        runCatching { chunkSaveStream?.close() }
-        chunkSaveFile?.delete()
-        chunkSaveId = null
-        chunkSaveFile = null
-        chunkSaveStream = null
-        chunkSaveExpectedBytes = 0L
-        chunkSaveReceivedBytes = 0L
-        chunkSaveName = ""
-    }
     private fun enqueueNativeExport(uri: Uri, start: Long, end: Long, width: Int, mute: Boolean, target: Double) {
         val data = Data.Builder().putString(NativeExportWorker.KEY_URI, uri.toString())
             .putLong(NativeExportWorker.KEY_START, start).putLong(NativeExportWorker.KEY_END, end)
             .putInt(NativeExportWorker.KEY_WIDTH, width).putBoolean(NativeExportWorker.KEY_MUTE, mute)
             .putDouble(NativeExportWorker.KEY_TARGET, target).build()
         if (nativeExportBusy || savePromptLaunched || pendingNativeFile?.isFile == true ||
-            synchronized(chunkSaveLock) { chunkSaveId != null }) {
+            chunkedExportStore.isActive()) {
             notifyWeb("Save the current export and finish the active save before starting another export.")
             return
         }
@@ -329,78 +313,16 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun beginFileSave(name: String, mime: String, totalBytes: Long): String {
-            if (totalBytes <= 0L || totalBytes > 600L * 1024L * 1024L || nativeExportBusy ||
-                savePromptLaunched || pendingNativeFile?.isFile == true) return ""
-            val directory = File(filesDir, "exports")
-            if (!directory.exists() && !directory.mkdirs()) return ""
-            synchronized(chunkSaveLock) {
-                if (chunkSaveId != null) return ""
-                val id = UUID.randomUUID().toString()
-                val file = File(directory, "web-export-$id.part")
-                return try {
-                    chunkSaveStream = FileOutputStream(file)
-                    chunkSaveId = id
-                    chunkSaveFile = file
-                    chunkSaveExpectedBytes = totalBytes
-                    chunkSaveReceivedBytes = 0L
-                    chunkSaveName = safeExportName(name)
-                    id
-                } catch (_: Exception) {
-                    file.delete()
-                    abortChunkSaveLocked()
-                    ""
-                }
-            }
+            if (nativeExportBusy || savePromptLaunched || pendingNativeFile?.isFile == true) return ""
+            return chunkedExportStore.begin(name, totalBytes) ?: ""
         }
 
         @JavascriptInterface
-        fun writeFileChunk(id: String, base64: String): Boolean {
-            synchronized(chunkSaveLock) {
-                if (id != chunkSaveId) return false
-                return try {
-                    val bytes = Base64.decode(base64, Base64.DEFAULT)
-                    if (bytes.isEmpty() || chunkSaveReceivedBytes + bytes.size > chunkSaveExpectedBytes) {
-                        abortChunkSaveLocked()
-                        false
-                    } else {
-                        chunkSaveStream?.write(bytes) ?: throw IOException("The temporary file is closed.")
-                        chunkSaveReceivedBytes += bytes.size
-                        true
-                    }
-                } catch (_: Exception) {
-                    abortChunkSaveLocked()
-                    false
-                }
-            }
-        }
+        fun writeFileChunk(id: String, base64: String): Boolean = chunkedExportStore.append(id, base64)
 
         @JavascriptInterface
         fun finishFileSave(id: String): Boolean {
-            val ready = synchronized(chunkSaveLock) {
-                if (id != chunkSaveId || chunkSaveReceivedBytes != chunkSaveExpectedBytes) {
-                    abortChunkSaveLocked()
-                    return false
-                }
-                try {
-                    chunkSaveStream?.flush()
-                    chunkSaveStream?.fd?.sync()
-                    chunkSaveStream?.close()
-                    chunkSaveStream = null
-                    val partial = chunkSaveFile ?: throw IOException("Temporary export is missing.")
-                    val name = chunkSaveName
-                    val completed = File(partial.parentFile, "web-export-$id-$name")
-                    if (!partial.renameTo(completed)) throw IOException("Could not finalize the temporary export.")
-                    chunkSaveId = null
-                    chunkSaveFile = null
-                    chunkSaveExpectedBytes = 0L
-                    chunkSaveReceivedBytes = 0L
-                    chunkSaveName = ""
-                    completed to name
-                } catch (_: Exception) {
-                    abortChunkSaveLocked()
-                    return false
-                }
-            }
+            val ready = chunkedExportStore.finish(id) ?: return false
             val file = ready.first
             val name = ready.second
             getSharedPreferences("media_selection", MODE_PRIVATE).edit()
@@ -416,11 +338,7 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
-        fun abortFileSave(id: String) {
-            synchronized(chunkSaveLock) {
-                if (id == chunkSaveId) abortChunkSaveLocked()
-            }
-        }
+        fun abortFileSave(id: String) { chunkedExportStore.abort(id) }
 
         @JavascriptInterface
         fun exportNativeMp4(startMs: Long, endMs: Long, outputWidth: Int, removeAudio: Boolean, targetSizeMb: Double) {
@@ -455,7 +373,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        synchronized(chunkSaveLock) { abortChunkSaveLocked() }
+        chunkedExportStore.abortActive()
         if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
     }
