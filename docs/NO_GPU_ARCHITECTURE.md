@@ -15,7 +15,7 @@ Updated: 2026-12-17
 
 The native app should gradually move common video operations out of WebView memory and into Android's media stack.
 
-1. **Media3 Transformer** for supported MP4 edits: trim, proportional resize, audio removal, effects and export. The first native Android UI path now supports trim, optional output width, mute, progress and cancellation. It uses Android MediaCodec hardware codecs when available; this is fixed-function media hardware, not a requirement for an NVIDIA/CUDA GPU.
+1. **Media3 Transformer** for supported MP4 edits: trim, proportional resize, audio removal, effects and export. The first native Android UI path now supports trim, optional output width, mute, best-effort target-size bitrate, progress and cancellation. It uses Android MediaCodec hardware codecs when available; this is fixed-function media hardware, not a requirement for an NVIDIA/CUDA GPU.
 2. **FFmpeg adapter** for GIF output, uncommon containers/codecs and advanced rate-control options where a suitable Android FFmpeg build is legally distributable.
 3. **WorkManager** for durable background export, cancellation, progress notifications and retry.
 4. **Storage Access Framework / content URIs** for input and output. Avoid Base64 transport of full video files through JavaScript interfaces.
@@ -77,5 +77,5 @@ Keep as an advanced self-hosted option. The existing Colab notebook checks for C
 - AI Horde is free community compute, not guaranteed capacity or a service-level agreement.
 - The current AI Horde integration is newly added and has not yet been tested against a live request from the app. Anonymous queue admission, CORS and exact worker/model compatibility need an end-to-end test.
 - Cloudflare's free allocation can be exhausted and is not a guarantee of free image editing for every model.
-- Native Media3 export is wired into the Android UI for short MP4 clips, but it has not yet been verified on a physical device. The main editor's general FFmpeg.wasm path remains available; target-size compression and durable background jobs are not yet native.
+- Native Media3 export is wired into the Android UI for short MP4 clips, but it has not yet been verified on a physical device. The main editor's general FFmpeg.wasm path remains available; durable background jobs are not yet native; target-size compression is now a best-effort bitrate request and must be validated on physical devices.
 - No CI build result or physical-device result should be described as verified until the corresponding workflow/test actually passes.
