@@ -15,7 +15,7 @@ Updated: 2026-12-17
 
 The native app should gradually move common video operations out of WebView memory and into Android's media stack.
 
-1. **Media3 Transformer** for supported MP4 edits: trim, resize, rotation, overlays, effects and export. It uses Android MediaCodec hardware codecs when available; this is fixed-function media hardware, not a requirement for an NVIDIA/CUDA GPU.
+1. **Media3 Transformer** for supported MP4 edits: trim, proportional resize, audio removal, effects and export. The first native Android UI path now supports trim, optional output width, mute, progress and cancellation. It uses Android MediaCodec hardware codecs when available; this is fixed-function media hardware, not a requirement for an NVIDIA/CUDA GPU.
 2. **FFmpeg adapter** for GIF output, uncommon containers/codecs and advanced rate-control options where a suitable Android FFmpeg build is legally distributable.
 3. **WorkManager** for durable background export, cancellation, progress notifications and retry.
 4. **Storage Access Framework / content URIs** for input and output. Avoid Base64 transport of full video files through JavaScript interfaces.
@@ -36,7 +36,7 @@ Media3 implementation caveats from AndroidX issue tracker research:
 - Native API is asynchronous: submit to `/api/v2/generate/async`, check `/api/v2/generate/check/{id}`, then retrieve `/api/v2/generate/status/{id}`.
 - Polling more often than once per second is unnecessary; this client polls every 2.5 seconds and has a ten-minute client-side timeout.
 - Image-to-image support is documented by the service; actual worker/model availability is variable.
-- The current integration sends a resized JPEG (maximum 1024 px long edge), a prompt, denoising strength and a single image request. Browser CORS, API schema changes, worker support and anonymous admission remain external dependencies.
+- The current integration converts a resized source to base64 WebP (maximum 1024 px long edge), sends a prompt, denoising strength and a single image request. The API specifies WebP for `source_image`; request errors are surfaced from the service response. Browser CORS, worker support and anonymous admission remain external dependencies.
 - Do not upload private/sensitive images. Explicit consent is required in the UI.
 
 References:
@@ -65,9 +65,9 @@ Keep as an advanced self-hosted option. The existing Colab notebook checks for C
 
 ## Next engineering milestones
 
-1. Add a native Media3 export module and a dedicated Android picker/action so source content URIs stay native; do not move whole video byte arrays through WebView.
-2. Add WorkManager export jobs and persist job state.
-3. Implement engine routing and format/codec capability checks.
+1. Validate the new native Media3 path in CI and on real Android devices; add bitrate/target-size controls only with clear best-effort guarantees because hardware encoders can ignore requested settings.
+2. Add WorkManager export jobs with persisted URI grants, durable progress state, notification controls and process-death recovery.
+3. Implement engine routing and format/codec capability checks so MP4 can use Media3 while GIF and unsupported formats stay on the FFmpeg compatibility path.
 4. Keep PWA/browser export as a compatibility path with conservative memory limits.
 5. Add device tests for H.264/AAC MP4, VFR screen recordings, portrait clips, low-resolution clips, large files and cancellation.
 6. Add an optional Cloudflare Worker only after validating a currently free image-to-image model and its request limits.
@@ -77,5 +77,5 @@ Keep as an advanced self-hosted option. The existing Colab notebook checks for C
 - AI Horde is free community compute, not guaranteed capacity or a service-level agreement.
 - The current AI Horde integration is newly added and has not yet been tested against a live request from the app. Anonymous queue admission, CORS and exact worker/model compatibility need an end-to-end test.
 - Cloudflare's free allocation can be exhausted and is not a guarantee of free image editing for every model.
-- Media3 is not yet wired into the current Android UI/export pipeline. The current local video path remains FFmpeg.wasm until the native module is implemented and device-tested.
+- Native Media3 export is wired into the Android UI for short MP4 clips, but it has not yet been verified on a physical device. The main editor's general FFmpeg.wasm path remains available; target-size compression and durable background jobs are not yet native.
 - No CI build result or physical-device result should be described as verified until the corresponding workflow/test actually passes.
