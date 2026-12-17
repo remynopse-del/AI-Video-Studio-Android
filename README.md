@@ -23,7 +23,7 @@ GitHub Actions builds a debug APK on pushes to `main` and publishes the PWA to G
 Local Android build requires JDK 17, Android SDK 35 and Gradle:
 
 ```bash
-gradle --no-daemon assembleDebug
+./gradlew --no-daemon assembleDebug
 ```
 
 ## Export accuracy and limitations
@@ -55,3 +55,6 @@ See [No-GPU architecture research](docs/NO_GPU_ARCHITECTURE.md) for the Media3/F
 ## Security and dependency maintenance
 
 GitHub CodeQL scans Kotlin/Java, JavaScript and Python, and Dependabot checks Gradle, GitHub Actions and backend Python dependencies weekly. See [third-party notices](THIRD_PARTY_NOTICES.md) for dependency licensing notes. The repository currently does not declare a project-wide source-code licence; a maintainer must choose one before redistribution rights can be assumed.
+
+
+The repository includes the official Gradle 8.9 wrapper. Its distribution URL and SHA-256 are pinned in `gradle/wrapper/gradle-wrapper.properties`; use `./gradlew` so local builds, CI and CodeQL use the same Gradle version.
