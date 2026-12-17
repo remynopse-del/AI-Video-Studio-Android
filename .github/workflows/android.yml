@@ -47,9 +47,9 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Run Android lint and unit tests
-        run: gradle --no-daemon lint test
+        run: ./gradlew --no-daemon lint test
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
