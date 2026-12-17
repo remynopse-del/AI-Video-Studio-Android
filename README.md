@@ -1,62 +1,44 @@
-# AI Video Studio for Android
+# Open Media Studio (Android + PWA)
 
-Native Android starter app for submitting AI video-generation jobs to a cloud backend.
+A free/open-source-first media editor with a Progressive Web App and an Android WebView shell.
 
-## Current features
+## Current working features
 
-- Prompt-based video generation request UI
-- Duration selector from 15 seconds to 10 minutes
-- 16:9, 9:16 and 1:1 aspect ratios
-- Standard, High and Ultra quality request presets
-- HTTPS-only cloud API client
-- GitHub Actions workflow that builds and uploads a debug APK
+- Still-image edits in Canvas: brightness, contrast, saturation, grayscale, blur, sharpen and resize.
+- GIF and short-video conversion with FFmpeg.wasm: GIF optimization and MP4 H.264 output, with best-effort target-size attempts.
+- Short clips are limited to 40 seconds; source files are limited to 250 MB. FFmpeg.wasm can require substantially more memory than the source file, especially on mobile.
+- Optional AI Horde image-to-image processing through volunteer-run community workers. The user must explicitly consent before an image is uploaded; anonymous queue capacity and availability are not guaranteed.
+- Optional self-hosted ComfyUI image-to-image integration. It requires a separately running ComfyUI server; the included Colab launcher requires a GPU and is not needed for local editing.
+- Android native MP4 export using Media3/MediaCodec: trim, proportional resize, remove audio, progress, cancellation and best-effort target-size bitrate request. This uses the phone's supported media codec pipeline and does not require CUDA or an NVIDIA GPU.
+- Android document picker for saving exported files. The selected source document URI is persisted where the document provider supports persistable grants.
 
-## Build
+## Build and install
 
-Requires JDK 17, Android SDK 35 and Gradle 8.x.
+GitHub Actions builds a debug APK on pushes to `main` and publishes the PWA to GitHub Pages.
+
+- Repository: https://github.com/remynopse-del/AI-Video-Studio-Android
+- PWA: https://remynopse-del.github.io/AI-Video-Studio-Android/
+- APK: open the latest successful **Android APK** workflow run and download the `AI-Video-Studio-debug` artifact.
+
+Local Android build requires JDK 17, Android SDK 35 and Gradle:
 
 ```bash
-gradle assembleDebug
+gradle --no-daemon assembleDebug
 ```
 
-APK output: `app/build/outputs/apk/debug/app-debug.apk`.
+## Export accuracy and limitations
 
-## Cloud backend contract
+- A target file size is a best-effort request, not a guarantee. Media3 documents that device encoders may ignore requested bitrate settings; the app reports the actual output size.
+- Very small output dimensions and uncommon source codecs may not be supported by every device encoder. The native width control enforces a safer lower bound, but device-level compatibility still needs physical-device testing.
+- Native MP4 export currently runs while the Activity is alive. It is not yet a durable WorkManager job and may be interrupted if Android destroys the app process. The selected source URI is persisted, but export job state/output recovery is not.
+- GIF and browser MP4 processing use FFmpeg.wasm in browser memory. This is convenient but memory-intensive on phones; use the native Android MP4 path for supported short MP4 clips.
+- AI Horde and ComfyUI are optional remote AI paths. Local editing does not upload media. Never upload private or sensitive images to community services.
+- CI compilation is not the same as physical-device verification. Test representative Android devices, codecs, portrait/landscape clips, VFR screen recordings, large files and cancellation before relying on the app for important footage.
 
-Set the base URL in the app. The app sends:
+## Optional cloud video-generation prototype
 
-`POST {BASE_URL}/v1/videos/generations`
+The `backend/` folder contains an experimental FastAPI adapter for a separately configured Agnes provider. It is not connected to the current editor UI and is not required for local media editing. It accepts 4–12 second generation requests; it does not implement ten-minute multi-scene generation, persistent job storage or a complete client polling/download flow. Provider access and pricing must be independently confirmed.
 
-JSON body:
+## Architecture notes
 
-```json
-{
-  "prompt": "A cinematic aerial shot of a futuristic coastal city",
-  "duration_seconds": 60,
-  "aspect_ratio": "16:9",
-  "quality": "high"
-}
-```
-
-Expected successful JSON response:
-
-```json
-{
-  "id": "generation-job-id",
-  "status": "queued"
-}
-```
-
-Keep provider API keys on the backend. Do not embed secrets in the Android app or repository.
-
-## Important implementation status
-
-This repository contains the Android client starter and CI build workflow only. It does **not** include a video-generation model, cloud backend, job polling, generated-video playback, or download pipeline. A compatible backend and provider account/credentials must be deployed before video generation can work end-to-end. A ten-minute request is a requested duration; the selected provider/backend must support it or split and assemble clips.
-
-
-### No-GPU Android processing
-- Android builds include an initial native Media3 MP4 export path, exposed as **Native Android MP4 export** when a video is selected in the Android app. It re-exports the selected clip using Android's media codec pipeline and saves through the Android document picker. Optional target-size input estimates a video bitrate from the selected trim duration; the device encoder may ignore the request, and the final size is reported rather than guaranteed.
-- The existing browser/PWA FFmpeg.wasm path remains available for GIF and compatibility exports. It still has higher memory overhead on phones.
-- Optional anonymous AI Horde image-to-image editing is available in the editor after explicit upload consent. It uses community volunteer workers; queues and availability are not guaranteed.
-- ComfyUI/Colab remains an optional self-hosted GPU path, not a requirement for local editing.
-- See [No-GPU architecture research](docs/NO_GPU_ARCHITECTURE.md) (from the studio folder) for design decisions, upstream issue references and limitations.
+See [No-GPU architecture research](docs/NO_GPU_ARCHITECTURE.md) for the Media3/FFmpeg split, upstream compatibility issues and planned durable background export work.
