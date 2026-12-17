@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
  * Native MP4 export path. Uses Media3/MediaCodec and does not require a CUDA-capable GPU.
  * Supports trim, proportional resize and optional audio removal.
  */
-@OptIn(UnstableApi::class)
+@UnstableApi
 class NativeMediaExporter(
     context: Context,
     private val onStatus: (String) -> Unit,
