@@ -159,9 +159,18 @@ class MainActivity : ComponentActivity() {
                 when (info.state) {
                     WorkInfo.State.RUNNING -> notifyWeb("Android export · " + info.progress.getInt(NativeExportWorker.KEY_PROGRESS, 0) + "%")
                     WorkInfo.State.SUCCEEDED -> {
-                        val path = info.outputData.getString(NativeExportWorker.KEY_OUTPUT) ?: return@observe
+                        val path = info.outputData.getString(NativeExportWorker.KEY_OUTPUT)
+                        if (path == null) {
+                            getSharedPreferences("media_selection", MODE_PRIVATE).edit().remove("native_work_id").apply()
+                            notifyWeb("Export finished but did not return an output path.")
+                            return@observe
+                        }
                         val file = File(path)
-                        if (!file.isFile || file.length() <= 0L) { notifyWeb("Export finished but its output file is missing."); return@observe }
+                        if (!file.isFile || file.length() <= 0L) {
+                            getSharedPreferences("media_selection", MODE_PRIVATE).edit().remove("native_work_id").apply()
+                            notifyWeb("Export finished but its output file is missing.")
+                            return@observe
+                        }
                         getSharedPreferences("media_selection", MODE_PRIVATE).edit().putString("pending_native_output", path).apply()
                         pendingNativeFile = file
                         notifyWeb("Export ready to save. Choose a location for your MP4.")
