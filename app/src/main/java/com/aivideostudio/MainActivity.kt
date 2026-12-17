@@ -1,6 +1,7 @@
 package com.aivideostudio
 
 import android.net.Uri
+import android.content.Intent
 import android.os.Bundle
 import android.util.Base64
 import android.webkit.JavascriptInterface
@@ -19,7 +20,7 @@ import java.io.IOException
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
-    private lateinit var pickMedia: ActivityResultLauncher<String>
+    private lateinit var pickMedia: ActivityResultLauncher<Array<String>>
     private lateinit var createDocument: ActivityResultLauncher<String>
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingBytes: ByteArray? = null
@@ -29,11 +30,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pickMedia = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        pickMedia = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             selectedMediaUri = uri
+            if (uri != null) {
+                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
+                getSharedPreferences("media_selection", MODE_PRIVATE).edit().putString("selected_uri", uri.toString()).apply()
+            }
             fileChooserCallback?.onReceiveValue(uri?.let { arrayOf(it) })
             fileChooserCallback = null
         }
+        selectedMediaUri = savedInstanceState?.getString("selectedMediaUri")?.let(Uri::parse)
+            ?: getSharedPreferences("media_selection", MODE_PRIVATE).getString("selected_uri", null)?.let(Uri::parse)
         createDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
             val bytes = pendingBytes
             val file = pendingNativeFile
@@ -87,7 +94,7 @@ class MainActivity : ComponentActivity() {
                 ): Boolean {
                     this@MainActivity.fileChooserCallback?.onReceiveValue(null)
                     this@MainActivity.fileChooserCallback = filePathCallback
-                    pickMedia.launch("*/*")
+                    pickMedia.launch(arrayOf("*/*"))
                     return true
                 }
             }
@@ -139,6 +146,11 @@ class MainActivity : ComponentActivity() {
         fun cancelNativeExport() {
             runOnUiThread { nativeExporter?.cancel() }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        selectedMediaUri?.let { outState.putString("selectedMediaUri", it.toString()) }
+        super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
