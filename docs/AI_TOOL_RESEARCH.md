@@ -159,3 +159,19 @@ Primary references:
 - AI Horde API integration guide: https://github.com/Haidra-Org/AI-Horde/blob/main/README_integration.md
 - AI Horde generation request schema documents `source_mask` as base64 WebP and `source_processing` modes: https://horde-sdk.readthedocs.io/en/latest/reference/api/horde_sdk/ai_horde_api/apimodels/generate/async_/
 - Cancellation semantics: https://haidra-org.github.io/AI-Horde/how-to/send_text_generation_requests/ (the image API also exposes DELETE on generate/status; assigned work may still finish).
+
+## AI Horde inpainting compatibility and queue diagnostics (2026-12-17)
+
+The current browser/Android AI Horde request uses the documented asynchronous generation endpoint with `source_processing: "inpainting"` and a base64 WebP `source_mask`. The SDK request schema explicitly permits a base64-encoded WebP mask for inpainting/outpainting. White mask pixels mark the area to regenerate; black pixels protect the source. The dedicated inpainting tutorial recommends denoising strength 1 and an inpainting-trained model; the app now sends strength 1 when a painted inpainting mask is enabled, while retaining the adjustable strength slider for unmasked img2img.
+
+A no-upload availability check now calls `GET /api/v2/status/performance` and displays general image worker count, thread count and queued/processing requests. These figures are not proof that a worker supports a particular model or mask. Per-request `is_possible`, `wait_time`, `waiting` and `processing` fields are used where available to provide more useful queue feedback. The polling window is 30 minutes; after timeout the client makes a best-effort DELETE cancellation request rather than abandoning an active request.
+
+Official compatibility references:
+- Inpainting mode and mask behavior: https://aihorde.net/docs/image/learn/inpainting/
+- Source mode compatibility and supported model families: https://aihorde.net/docs/image/settings/source/
+- API request schema for `source_mask` (base64 WebP) and `source_processing`: https://horde-sdk.readthedocs.io/en/latest/reference/api/horde_sdk/ai_horde_api/apimodels/generate/async_/
+- Performance endpoint response fields: https://horde-sdk.readthedocs.io/en/stable/reference/api/horde_sdk/ai_horde_api/apimodels/status/
+- Queue feasibility and per-request eligible worker caveats: https://haidra-org.github.io/AI-Horde/explanation/request_feasibility_and_queue_pressure/
+- Cancellation endpoint and integration recommendations: https://github-wiki-see.page/m/Haidra-Org/AI-Horde/wiki/Integration-Guide
+
+Model/worker availability changes continuously. The app does not hardcode a model that might not exist or be available; users should understand that anonymous priority is low and that an online worker count does not guarantee a compatible inpainting worker.
