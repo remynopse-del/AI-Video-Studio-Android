@@ -67,7 +67,7 @@ class NativeMediaExporter(
                 return
             }
             val (sourceWidth, sourceHeight) = dimensions
-            val safeWidth = outputWidth.coerceIn(144, 1920).let { if (it % 2 == 0) it else it - 1 }
+            val safeWidth = outputWidth.coerceIn(256, 1920).let { if (it % 2 == 0) it else it - 1 }
             val safeHeight = ((safeWidth.toDouble() * sourceHeight / sourceWidth).roundToInt())
                 .coerceAtLeast(2).let { if (it % 2 == 0) it else it - 1 }
             videoEffects.add(
