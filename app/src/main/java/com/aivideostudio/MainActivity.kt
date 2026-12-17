@@ -124,14 +124,14 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
-        fun exportNativeMp4(startMs: Long, endMs: Long) {
+        fun exportNativeMp4(startMs: Long, endMs: Long, outputWidth: Int, removeAudio: Boolean) {
             val uri = selectedMediaUri
             if (uri == null) {
                 notifyWeb("Re-select the source video using the Android picker, then try native export.")
                 return
             }
             runOnUiThread {
-                nativeExporter?.exportTrimmedMp4(uri, startMs, endMs)
+                nativeExporter?.exportMp4(uri, startMs, endMs, outputWidth, removeAudio)
             }
         }
 
