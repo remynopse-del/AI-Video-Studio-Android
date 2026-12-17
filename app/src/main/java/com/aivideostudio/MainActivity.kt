@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
             fileChooserCallback?.onReceiveValue(uri?.let { arrayOf(it) })
             fileChooserCallback = null
         }
-        createDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
+        createDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
             val bytes = pendingBytes
             val file = pendingNativeFile
             pendingBytes = null
