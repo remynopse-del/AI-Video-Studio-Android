@@ -3,7 +3,8 @@
 A free/open-source-first media editor with a Progressive Web App and an Android WebView shell.
 
 > AI integration research and a prioritised upstream shortlist: [docs/AI_TOOL_RESEARCH.md](docs/AI_TOOL_RESEARCH.md).
-> Verified account fork inventory and next repositories to fork: [docs/GITHUB_AI_MEDIA_REPOSITORY_AUDIT.md](docs/GITHUB_AI_MEDIA_REPOSITORY_AUDIT.md). This catalog does not vendor third-party code or model weights; each dependency and model licence must be reviewed before distribution.
+> Verified account fork inventory and next repositories to fork: [docs/GITHUB_AI_MEDIA_REPOSITORY_AUDIT.md](docs/GITHUB_AI_MEDIA_REPOSITORY_AUDIT.md).
+> AI provider adapter architecture and privacy/job lifecycle: [docs/AI_PROVIDER_INTEGRATION_PLAN.md](docs/AI_PROVIDER_INTEGRATION_PLAN.md). This catalog does not vendor third-party code or model weights; each dependency and model licence must be reviewed before distribution.
 
 ## Current working features
 
