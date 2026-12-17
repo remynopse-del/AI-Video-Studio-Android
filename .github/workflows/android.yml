@@ -18,8 +18,12 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Validate editor JavaScript
-        run: node --check app/src/main/assets/studio/app.js && node --check studio/app.js
+      - name: Validate editor JavaScript and Android asset parity
+        run: |
+          node --check app/src/main/assets/studio/app.js
+          node --check studio/app.js
+          cmp -s studio/app.js app/src/main/assets/studio/app.js
+          node -e "const fs=require('fs'); const js=fs.readFileSync('studio/app.js','utf8'); for (const file of ['studio/index.html','app/src/main/assets/studio/index.html']) { const html=fs.readFileSync(file,'utf8'); const ids=[...js.matchAll(/\\$\\('([^']+)'\\)/g)].map(m=>m[1]); const missing=[...new Set(ids)].filter(id=>!html.includes('id=\\\"'+id+'\\\"')); if(missing.length) throw new Error(file+' is missing editor controls: '+missing.join(', ')); }"
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
