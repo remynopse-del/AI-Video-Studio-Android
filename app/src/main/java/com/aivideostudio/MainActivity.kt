@@ -14,6 +14,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.webkit.WebViewAssetLoader
+import java.io.File
 import java.io.IOException
 
 class MainActivity : ComponentActivity() {
@@ -22,21 +23,47 @@ class MainActivity : ComponentActivity() {
     private lateinit var createDocument: ActivityResultLauncher<String>
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingBytes: ByteArray? = null
+    private var pendingNativeFile: File? = null
+    private var selectedMediaUri: Uri? = null
+    private var nativeExporter: NativeMediaExporter? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pickMedia = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            selectedMediaUri = uri
             fileChooserCallback?.onReceiveValue(uri?.let { arrayOf(it) })
             fileChooserCallback = null
         }
-        createDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
+        createDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
             val bytes = pendingBytes
+            val file = pendingNativeFile
             pendingBytes = null
-            if (uri != null && bytes != null) {
-                try { contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }
-                catch (_: IOException) { }
+            pendingNativeFile = null
+            if (uri != null) {
+                try {
+                    contentResolver.openOutputStream(uri)?.use { output ->
+                        when {
+                            bytes != null -> output.write(bytes)
+                            file != null -> file.inputStream().use { input -> input.copyTo(output) }
+                        }
+                    }
+                } catch (_: IOException) { }
             }
+            file?.delete()
+            notifyWeb(if (uri != null) "Export saved." else "Export save cancelled.")
         }
+
+        nativeExporter = NativeMediaExporter(
+            this,
+            onStatus = { notifyWeb(it) },
+            onComplete = { file ->
+                runOnUiThread {
+                    pendingNativeFile = file
+                    createDocument.launch("open-media-studio.mp4")
+                }
+            },
+            onFailure = { message -> notifyWeb(message) }
+        )
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -75,6 +102,15 @@ class MainActivity : ComponentActivity() {
         })
     }
 
+    private fun notifyWeb(message: String) {
+        runOnUiThread {
+            if (::webView.isInitialized) {
+                val safe = org.json.JSONObject.quote(message)
+                webView.evaluateJavascript("window.onNativeExportStatus && window.onNativeExportStatus($safe)", null)
+            }
+        }
+    }
+
     inner class AndroidMediaBridge {
         @JavascriptInterface
         fun saveFile(name: String, mime: String, base64: String) {
@@ -86,9 +122,27 @@ class MainActivity : ComponentActivity() {
                 }
             } catch (_: Exception) { }
         }
+
+        @JavascriptInterface
+        fun exportNativeMp4(startMs: Long, endMs: Long) {
+            val uri = selectedMediaUri
+            if (uri == null) {
+                notifyWeb("Re-select the source video using the Android picker, then try native export.")
+                return
+            }
+            runOnUiThread {
+                nativeExporter?.exportTrimmedMp4(uri, startMs, endMs)
+            }
+        }
+
+        @JavascriptInterface
+        fun cancelNativeExport() {
+            runOnUiThread { nativeExporter?.cancel() }
+        }
     }
 
     override fun onDestroy() {
+        nativeExporter?.cancel()
         if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
     }
