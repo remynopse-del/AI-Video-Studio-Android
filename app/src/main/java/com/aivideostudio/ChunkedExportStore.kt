@@ -60,7 +60,8 @@ class ChunkedExportStore(
     }
 
     fun finish(id: String): Pair<File, String>? = synchronized(lock) {
-        if (id != activeId || receivedBytes != expectedBytes) {
+        if (id != activeId) return@synchronized null
+        if (receivedBytes != expectedBytes) {
             abortLocked()
             return@synchronized null
         }

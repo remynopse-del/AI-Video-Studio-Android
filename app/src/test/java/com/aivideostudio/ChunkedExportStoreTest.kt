@@ -44,6 +44,14 @@ class ChunkedExportStoreTest {
         assertEquals("hello", store.finish(id)!!.first.readText())
     }
 
+    @Test fun wrongFinishIdDoesNotAbortActiveExport() {
+        val id = store.begin("clip.mp4", 5L)!!
+        assertNull(store.finish("not-the-id"))
+        assertTrue(store.isActive())
+        assertTrue(store.append(id, Base64.getEncoder().encodeToString("hello".toByteArray())))
+        assertEquals("hello", store.finish(id)!!.first.readText())
+    }
+
     @Test fun rejectsOversizedAndZeroByteRequests() {
         assertNull(store.begin("zero.mp4", 0L))
         assertNull(store.begin("large.mp4", 1025L))
