@@ -5,7 +5,7 @@ Android-first installable browser editor.
 ## Local editing
 - Image brightness/contrast/saturation, grayscale, blur, sharpen, prompt-driven output width and PNG/JPEG/WebP export using Canvas.
 - GIF/video conversion using FFmpeg.wasm in the browser, with iterative size-target attempts and a 40-second processing cap.
-- Video duration validation (40 seconds maximum).
+- Video and GIF duration validation (40 seconds maximum); GIF frame timing is parsed from the GIF data rather than relying on HTML video playback.
 - Local edits do not upload media.
 
 ## Generative AI image editing with ComfyUI
