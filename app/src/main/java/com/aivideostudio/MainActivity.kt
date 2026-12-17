@@ -16,6 +16,11 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.webkit.WebViewAssetLoader
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import java.io.File
 import java.io.IOException
 
@@ -28,7 +33,7 @@ class MainActivity : ComponentActivity() {
     private var pendingBytes: ByteArray? = null
     private var pendingNativeFile: File? = null
     private var selectedMediaUri: Uri? = null
-    private var nativeExporter: NativeMediaExporter? = null
+    private var savePromptLaunched = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,9 +50,9 @@ class MainActivity : ComponentActivity() {
             ?: getSharedPreferences("media_selection", MODE_PRIVATE).getString("selected_uri", null)?.let(Uri::parse)
         createDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
             val bytes = pendingBytes
-            val file = pendingNativeFile
+            val file = pendingNativeFile ?: getSharedPreferences("media_selection", MODE_PRIVATE).getString("pending_native_output", null)?.let(::File)
             pendingBytes = null
-            pendingNativeFile = null
+            savePromptLaunched = false
             var saved = false
             if (uri != null) {
                 try {
@@ -55,7 +60,8 @@ class MainActivity : ComponentActivity() {
                     output.use {
                         when {
                             bytes != null -> it.write(bytes)
-                            file != null -> file.inputStream().use { input -> input.copyTo(it) }
+                            file != null && file.isFile -> file.inputStream().use { input -> input.copyTo(it) }
+                            else -> throw IOException("The completed export is no longer available.")
                         }
                     }
                     saved = true
@@ -63,21 +69,16 @@ class MainActivity : ComponentActivity() {
                     notifyWeb("Could not save the export: ${error.message ?: "storage error"}.")
                 }
             }
-            if (saved) file?.delete()
-            notifyWeb(if (saved) "Export saved." else if (uri == null) "Export save cancelled." else "Export was not saved; the temporary output was retained where possible.")
+            if (saved) {
+                file?.delete()
+                pendingNativeFile = null
+                getSharedPreferences("media_selection", MODE_PRIVATE).edit().remove("pending_native_output").apply()
+                notifyWeb("Export saved.")
+            } else {
+                pendingNativeFile = file
+                notifyWeb(if (file?.isFile == true) "Export ready to save. Tap Save completed export when ready." else "Export save cancelled.")
+            }
         }
-
-        nativeExporter = NativeMediaExporter(
-            this,
-            onStatus = { notifyWeb(it) },
-            onComplete = { file ->
-                runOnUiThread {
-                    pendingNativeFile = file
-                    createDocument.launch("open-media-studio.mp4")
-                }
-            },
-            onFailure = { message -> notifyWeb(message) }
-        )
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -109,11 +110,54 @@ class MainActivity : ComponentActivity() {
             loadUrl("https://appassets.androidplatform.net/assets/studio/index.html")
         }
         setContentView(webView)
+        observeNativeExport()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (webView.canGoBack()) webView.goBack() else finish()
             }
         })
+    }
+
+
+    private fun observeNativeExport() {
+        WorkManager.getInstance(this).getWorkInfosForUniqueWorkLiveData(NativeExportWorker.UNIQUE)
+            .observe(this) { infos ->
+                val latestId = getSharedPreferences("media_selection", MODE_PRIVATE).getString("native_work_id", null)
+                val info = infos.firstOrNull { it.id.toString() == latestId } ?: infos.lastOrNull() ?: return@observe
+                when (info.state) {
+                    WorkInfo.State.RUNNING -> notifyWeb("Android export · " + info.progress.getInt(NativeExportWorker.KEY_PROGRESS, 0) + "%")
+                    WorkInfo.State.SUCCEEDED -> {
+                        val path = info.outputData.getString(NativeExportWorker.KEY_OUTPUT) ?: return@observe
+                        val file = File(path)
+                        if (!file.isFile || file.length() <= 0L) { notifyWeb("Export finished but its output file is missing."); return@observe }
+                        getSharedPreferences("media_selection", MODE_PRIVATE).edit().putString("pending_native_output", path).apply()
+                        pendingNativeFile = file
+                        notifyWeb("Export ready to save. Choose a location for your MP4.")
+                        webView.post { promptSaveNativeFile(file) }
+                    }
+                    WorkInfo.State.FAILED -> notifyWeb("Native export failed: " + (info.outputData.getString(NativeExportWorker.KEY_ERROR) ?: "unknown error"))
+                    WorkInfo.State.CANCELLED -> notifyWeb("Native export cancelled.")
+                    else -> Unit
+                }
+            }
+    }
+
+    private fun promptSaveNativeFile(file: File) {
+        if (savePromptLaunched || isFinishing || isDestroyed || !file.isFile) return
+        savePromptLaunched = true
+        pendingNativeFile = file
+        createDocument.launch("open-media-studio.mp4")
+    }
+
+    private fun enqueueNativeExport(uri: Uri, start: Long, end: Long, width: Int, mute: Boolean, target: Double) {
+        val data = Data.Builder().putString(NativeExportWorker.KEY_URI, uri.toString())
+            .putLong(NativeExportWorker.KEY_START, start).putLong(NativeExportWorker.KEY_END, end)
+            .putInt(NativeExportWorker.KEY_WIDTH, width).putBoolean(NativeExportWorker.KEY_MUTE, mute)
+            .putDouble(NativeExportWorker.KEY_TARGET, target).build()
+        val request = OneTimeWorkRequestBuilder<NativeExportWorker>().setInputData(data).build()
+        getSharedPreferences("media_selection", MODE_PRIVATE).edit().putString("native_work_id", request.id.toString()).apply()
+        WorkManager.getInstance(this).enqueueUniqueWork(NativeExportWorker.UNIQUE, ExistingWorkPolicy.KEEP, request)
+        notifyWeb("Native Android export queued. Progress and cancellation are available in the notification.")
     }
 
     private fun notifyWeb(message: String) {
@@ -157,13 +201,21 @@ class MainActivity : ComponentActivity() {
                 return
             }
             runOnUiThread {
-                nativeExporter?.exportMp4(uri, startMs, endMs, outputWidth, removeAudio, targetSizeMb)
+                enqueueNativeExport(uri, startMs, endMs, outputWidth, removeAudio, targetSizeMb)
+            }
+        }
+
+        @JavascriptInterface
+        fun saveCompletedNativeExport() {
+            runOnUiThread {
+                val file = pendingNativeFile ?: getSharedPreferences("media_selection", MODE_PRIVATE).getString("pending_native_output", null)?.let(::File)
+                if (file?.isFile == true) promptSaveNativeFile(file) else notifyWeb("No completed export is waiting to be saved.")
             }
         }
 
         @JavascriptInterface
         fun cancelNativeExport() {
-            runOnUiThread { nativeExporter?.cancel() }
+            runOnUiThread { WorkManager.getInstance(this@MainActivity).cancelUniqueWork(NativeExportWorker.UNIQUE) }
         }
     }
 
@@ -173,7 +225,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        nativeExporter?.cancel()
         if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
     }
