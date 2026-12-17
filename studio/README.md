@@ -22,6 +22,14 @@ The workflow must use standard ComfyUI API endpoints: `/upload/image`, `/prompt`
 ## Hosting / cost
 ComfyUI itself is open source, but GPU inference is not guaranteed to be free. A personal PC or a temporary GPU notebook can host it; availability, speed, storage and tunnel limits vary. Never put private access tokens in a public GitHub Pages app or workflow JSON.
 
+
+## Google Colab GPU launcher (no Hugging Face token)
+A ready-to-run notebook is included at [colab/Open_Media_Studio_ComfyUI_GPU.ipynb](../colab/Open_Media_Studio_ComfyUI_GPU.ipynb). Open it in Google Colab, select a GPU runtime, and run the cells in order. It installs ComfyUI, downloads and verifies the public 2.13 GB SD 1.5 FP16 checkpoint, and creates a temporary Cloudflare tunnel to a token-protected proxy. No Hugging Face token is required.
+
+When the final cell prints the temporary server URL and session token, paste both into the app's ComfyUI server URL and Session access token fields. Tap **Load starter SD 1.5 workflow** and keep the checkpoint field as `v1-5-pruned-emaonly-fp16.safetensors`. Then select a still image, describe the edit, and generate. Keep the Colab runtime running while using the app. The temporary tunnel URL and token expire when the runtime stops. Anyone who has both can use the session, so keep them private.
+
+The notebook exposes only the ComfyUI API routes used by the editor; the ComfyUI UI itself is not public. The app's browser must be online. Google may limit GPU access or disconnect free sessions; this is not a guaranteed always-on or unlimited free GPU.
+
 ## Deploy
 GitHub Actions publishes `studio/` to GitHub Pages. Enable Pages with source **GitHub Actions**. Visit the published site in Android Chrome and use **Install app**.
 
