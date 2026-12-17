@@ -3,8 +3,8 @@
 Android-first installable browser editor.
 
 ## Local editing
-- Image brightness/contrast, resize and PNG/JPEG/WebP export using Canvas.
-- GIF/video conversion using FFmpeg.wasm in the browser.
+- Image brightness/contrast/saturation, grayscale, blur, sharpen and PNG/JPEG/WebP export using Canvas.
+- GIF/video conversion using FFmpeg.wasm in the browser, with iterative size-target attempts and a 40-second processing cap.
 - Video duration validation (40 seconds maximum).
 - Local edits do not upload media.
 
@@ -17,7 +17,7 @@ The Generative AI panel connects to a ComfyUI server that you control. It upload
 4. For a ready-made starter graph, tap **Load starter SD 1.5 workflow** in the app. It uses a standard CheckpointLoaderSimple, LoadImage, CLIPTextEncode, VAEEncode, KSampler, VAEDecode and SaveImage graph. Set the checkpoint filename field to a model actually installed in your ComfyUI `models/checkpoints` folder. If you use your own graph, in the API JSON set the LoadImage node's `inputs.image` value to `__IMAGE__`; set the positive and negative text encoder `inputs.text` values to `__PROMPT__` and `__NEGATIVE_PROMPT__`. Optionally set a seed input to `__SEED__`. Keep the rest of the node graph unchanged.
 5. Enter the ComfyUI base URL and a text instruction, choose an image, and tap Generate AI edit.
 
-The workflow must use standard ComfyUI API endpoints: `/upload/image`, `/prompt`, `/history/{prompt_id}`, and `/view`. The browser needs CORS permission from the ComfyUI server. Some extensions/custom nodes require additional setup. The model and workflow determine the quality and whether the source subject remains consistent; use low denoise for conservative image-to-image edits and inspect results.
+The workflow must use standard ComfyUI API endpoints: `/upload/image`, `/prompt`, `/history/{prompt_id}`, and `/view`. The browser needs CORS permission from the ComfyUI server. Some extensions/custom nodes require additional setup. The model and workflow determine the quality and whether the source subject remains consistent. The editor exposes denoise strength and a repeatable seed: start around 0.15–0.30 to retain more source structure, and use a fixed seed to reproduce a result. Higher denoise permits larger changes and may alter identity or fine details; no setting guarantees identity preservation.
 
 ## Hosting / cost
 ComfyUI itself is open source, but GPU inference is not guaranteed to be free. A personal PC or a temporary GPU notebook can host it; availability, speed, storage and tunnel limits vary. Never put private access tokens in a public GitHub Pages app or workflow JSON.
