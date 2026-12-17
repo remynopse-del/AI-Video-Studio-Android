@@ -3,7 +3,7 @@
 Android-first installable browser editor.
 
 ## Local editing
-- Image brightness/contrast/saturation, grayscale, blur, sharpen and PNG/JPEG/WebP export using Canvas.
+- Image brightness/contrast/saturation, grayscale, blur, sharpen, prompt-driven output width and PNG/JPEG/WebP export using Canvas.
 - GIF/video conversion using FFmpeg.wasm in the browser, with iterative size-target attempts and a 40-second processing cap.
 - Video duration validation (40 seconds maximum).
 - Local edits do not upload media.
