@@ -126,13 +126,25 @@ class MainActivity : ComponentActivity() {
     inner class AndroidMediaBridge {
         @JavascriptInterface
         fun saveFile(name: String, mime: String, base64: String) {
+            if (base64.length > 28_000_000) {
+                notifyWeb("This file is too large for the WebView save bridge. Use the browser download link or native MP4 export.")
+                return
+            }
             try {
                 val bytes = Base64.decode(base64, Base64.DEFAULT)
+                if (bytes.size > 20 * 1024 * 1024) {
+                    notifyWeb("This file is too large for the WebView save bridge. Use the browser download link or native MP4 export.")
+                    return
+                }
+                val safeName = name.substringAfterLast('/').substringAfterLast('\\\\')
+                    .replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "open-media-export" }
                 runOnUiThread {
                     pendingBytes = bytes
-                    createDocument.launch(name.substringAfterLast('/').take(120))
+                    createDocument.launch(safeName)
                 }
-            } catch (_: Exception) { }
+            } catch (error: Exception) {
+                notifyWeb("Could not prepare the file for saving: ${error.message ?: "invalid file data"}.")
+            }
         }
 
         @JavascriptInterface
