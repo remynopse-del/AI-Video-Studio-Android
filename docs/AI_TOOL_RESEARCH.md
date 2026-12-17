@@ -1,58 +1,140 @@
 # AI media tool research and integration shortlist
 
-Research snapshot: 2026-12-17
+Research snapshot: 2026-12-17  
+Project: Open Media Studio (Android + PWA)  
+Working branch: `dance-clip-enhancement-2026-12`
 
-This is a curated integration plan for Open Media Studio (Android + PWA). It records upstream projects and practical integration paths; it does **not** copy third-party source code into this repository. Upstream projects should be forked or added as submodules only after their current licence, model-weight terms, dependency chain, and Android/server compatibility have been checked.
+This is a research and engineering decision record. It does not vendor third-party code or model weights. Upstream source licences, custom-node licences, model-weight terms, dataset terms and hosted-service terms must be checked independently before redistribution or commercial use.
 
-## Important hardware constraint
+## Executive decision
 
-The Android app must remain useful without a CUDA/NVIDIA GPU. Keep editing, trimming, resizing, GIF conversion, export, and lightweight image operations on-device. Treat large diffusion/video-generation models as optional remote jobs (user-controlled Colab or a separately operated server). GitHub Actions is suitable for building and testing the app, not for running large generative models continuously. A repository being free/open source does not make its model inference free or GPU-free.
+Build a provider-neutral studio with three execution classes:
 
-## Recommended shortlist
+1. **On-device deterministic editing** for trim, resize, transcode, GIF, audio removal and safe export. This remains available offline and does not upload media.
+2. **Community-hosted image inference** through AI Horde for occasional image-to-image work. This is the only currently identified no-account/no-card inference option in the project, but anonymous jobs receive the lowest queue priority and depend on volunteers.
+3. **User-controlled remote GPU inference** through ComfyUI for high-quality inpainting, outpainting, image restoration and video workflows. The user must supply a running endpoint or launch a free GPU notebook when available. No free GPU uptime is guaranteed.
 
-| Capability | Upstream | Recommendation and integration notes |
-|---|---|---|
-| Workflow orchestration for image/video AI | https://github.com/Comfy-Org/ComfyUI | Best flexible backend candidate. Integrate through its documented HTTP/WebSocket API using an optional user-configured endpoint. Keep workflows versioned in this project; do not bundle model weights. Check each custom node and checkpoint licence separately. |
-| Stable Diffusion image generation and inpainting UI/backend | https://github.com/lllyasviel/stable-diffusion-webui-forge | Useful alternative backend for lower-VRAM optimisation and existing SD extensions. Server-side only; not an Android-native runtime. Verify extension and checkpoint licences individually. |
-| Text/image-to-video and video editing research | https://github.com/Wan-Video/Wan2.1 | Strong open model family to evaluate for a future remote generation adapter. Apache-2.0 is shown for the repository, but inspect the exact model card and weight terms. Even its small 1.3B option requires substantial GPU memory; not suitable for direct execution on typical Android phones or CPU-only GitHub runners. |
-| Text/image-to-video research | https://github.com/zai-org/CogVideo | Alternative model family. The upstream repo identifies Apache-2.0 for the project and notes model-specific differences; check the selected checkpoint's licence and hardware needs before use. GPU server required. |
-| Image restoration/upscaling | https://github.com/xinntao/Real-ESRGAN | High-value enhancement candidate for photos and frames. Upstream repository identifies BSD-3-Clause. Evaluate its ncnn/Vulkan implementation for non-CUDA desktop/mobile experiments; benchmark Android memory, speed, and binary compatibility before promising on-device support. |
-| Video upscaling and frame interpolation | https://github.com/k4yt3x/video2x | Broad wrapper for enhancement/interpolation backends. Upstream is AGPL-3.0 and includes dependencies with their own licences. Keep as an optional separate service or assess AGPL obligations before integrating/distributing it. |
-| Video object removal / temporal inpainting | https://github.com/sczhou/ProPainter | Strong candidate for removing objects across video frames. A copy already exists in this GitHub account at https://github.com/remynopse-del/ProPainter; inspect and maintain that fork rather than creating a duplicate. GPU-heavy; expose as remote batch processing. |
-| Image inpainting / object removal | https://github.com/Sanster/IOPaint | Popular historical UI with LaMa and diffusion-based replace workflows, but upstream was archived on 2025-08-13. Do not adopt as the main maintained dependency. Reuse the concepts and evaluate maintained model implementations directly. |
-| Image inpainting model | https://github.com/advimman/lama | Evaluate LaMa for fast mask-based object removal. Confirm current maintenance, model-weight terms, and dependencies before bundling. A small CPU-capable server test is more realistic than assuming phone performance. |
-| Frame interpolation | https://github.com/hzwer/ECCV2022-RIFE | Candidate for smooth slow motion and FPS conversion. GPU inference is typical; evaluate ncnn/Vulkan ports for optional non-CUDA hardware and keep it outside the critical Android export path. |
+Do not treat a GitHub fork as compute capacity. Do not make large diffusion/video models a requirement for opening or using the Android app.
 
-## Priority for this app
+## Findings from current upstream documentation
 
-1. **Keep the existing native Android editing/export path independent of AI.** It is the reliable no-GPU fallback.
-2. **Add an AI provider interface**, not a hard dependency on one backend. Providers should advertise capabilities (image generation, inpainting, video generation, video inpainting, upscaling), input limits, estimated resource needs, and whether media leaves the device.
-3. **First useful AI feature: image inpainting/object removal** through a user-configured ComfyUI endpoint, with explicit upload consent, progress, cancellation, and a clear privacy notice.
-4. **Next: video object removal** using the existing ProPainter fork behind an optional remote worker. Process frames in bounded batches and preserve original audio/timing during muxing.
-5. **Then: upscaling/interpolation** via Real-ESRGAN/RIFE or Video2X after benchmarking and licence review.
-6. **Video generation last** (Wan2.1/CogVideoX) because GPU demand, storage, queue time, model licensing, and output size make it the least dependable free feature.
+### ComfyUI: best extensible remote engine
 
-## Integration safety and compatibility checklist
+The native ComfyUI server exposes HTTP and WebSocket routes including `/prompt`, `/history/{prompt_id}`, `/queue`, `/interrupt`, `/upload/image`, `/upload/mask` and `/view`. The current studio's native adapter uses the legacy upload/submit/history/view flow. This is suitable as a compatibility path but should not be the only future integration.
 
-- Never download model weights automatically on app startup.
-- Do not embed Hugging Face tokens, provider keys, or private endpoints in the APK, PWA bundle, or Git history.
-- Require explicit user confirmation before uploading any photo/video to a remote worker; state the destination and retention policy.
-- Use signed/allow-listed provider URLs; enforce upload size, MIME type, duration, frame count, timeouts, and response-size limits.
-- Use job IDs, polling/WebSocket progress, cancellation, bounded retries, and cleanup of temporary files.
-- Keep original media immutable; write AI results as new outputs and preserve timestamps/audio where relevant.
-- Pin versions/commits for server dependencies; test API compatibility before updating.
-- Generate a third-party notices entry for every code dependency and separately track model/checkpoint licences. Repository code licences do not automatically cover model weights, datasets, or hosted APIs.
-- Run Android CI and unit tests without requiring a GPU. Keep GPU integration tests optional and clearly marked.
+Comfy's newer versioned API v2 is designed for external applications: versioned contracts, idempotent submission, durable job IDs, poll-first recovery, asset uploads and retrievable outputs. A self-hosted ComfyUI instance serves this API through the separate `comfy-api-proxy` service. The proxy binds to loopback by default; if exposed remotely, it must be protected with a bearer token or an authenticated reverse proxy. Comfy Cloud API access is paid, so it is not a free default.
 
-## Upstream references checked
+**Decision:** implement a v2 adapter when the app can store durable job state; retain the existing legacy adapter for ordinary user-hosted ComfyUI servers. Never expose a Comfy API key in the PWA bundle or APK.  
+References:
+- https://github.com/Comfy-Org/docs/blob/main/development/comfyui-server/comms_routes.mdx
+- https://github.com/Comfy-Org/docs/blob/main/openapi-v2.yaml
+- https://github.com/Comfy-Org/docs/blob/main/development/api-development/sdks-design.mdx
+- https://github.com/Comfy-Org/docs/blob/main/development/comfyui-server/api-proxy.mdx
+- https://support.comfy.org/articles/2703236295-comfy-api-deploy-your-comfyui-workflow-as-an-api
 
-- ComfyUI: https://github.com/Comfy-Org/ComfyUI
-- Forge: https://github.com/lllyasviel/stable-diffusion-webui-forge
-- Wan2.1: https://github.com/Wan-Video/Wan2.1
-- CogVideo: https://github.com/zai-org/CogVideo
-- Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
-- Video2X: https://github.com/k4yt3x/video2x
-- ProPainter: https://github.com/sczhou/ProPainter
-- IOPaint (archived): https://github.com/Sanster/IOPaint
-- LaMa: https://github.com/advimman/lama
-- RIFE: https://github.com/hzwer/ECCV2022-RIFE
+### AI Horde: practical free image path, with limits
+
+AI Horde is a volunteer-run distributed inference service. Anonymous use is supported with the public anonymous key, but anonymous requests have the lowest priority. Workers choose which models they host; model availability and queue time change as workers connect and disconnect. Jobs can remain queued or expire if no compatible worker is available. Image-to-image is supported; denoising strength determines how strongly the source image can change. A mask can constrain edits when using the appropriate painting/mask flow.
+
+The studio already submits image-to-image requests with explicit user consent. It must continue to disclose that the image is sent to a community service. Avoid private, confidential or sensitive media. Do not promise a completion time.
+
+**Decision:** keep Horde as optional image-to-image only. Add queue diagnostics, cancellation where supported, source-image dimension validation, and a clear retry state. Do not represent Horde as a video model host.  
+References:
+- https://github.com/Haidra-Org/AI-Horde
+- https://github.com/Haidra-Org/AI-Horde/blob/main/README_integration.md
+- https://aihorde.net/docs/image/settings/img2img/
+- https://aihorde.net/docs/image/learn/img2img/
+- https://stablehorde.net/docs/image/learn/concepts_horde/
+
+### LanPaint: best fit for video mask editing/outpainting research
+
+LanPaint is a ComfyUI custom-node package for mask-constrained image inpainting/outpainting and video inpainting/outpainting. It includes a video mask editor with interpolated masks and Wan 2.2 video workflows. The upstream README recommends keeping Wan 2.2 video inpainting at 40 frames or fewer for stability. Its published benchmark for 40-frame 480p workflows reports roughly 38–40 GB VRAM; 81-frame examples report roughly 40–43 GB VRAM. Those figures are for the listed Wan 2.2 14B FP8 setup on an RTX Pro 6000 and are not universal requirements, but they demonstrate why this cannot run on an ordinary Android phone or a CPU-only runner.
+
+LanPaint's upstream licence is GPL-3.0. Its nodes do not include the GPU capacity or model weights required to run the workflows.
+
+**Decision:** prioritize LanPaint as the first advanced ComfyUI workflow target for video inpainting/outpainting, but only through a separately provisioned GPU worker. Start with still-image mask workflows before video. Check GPL obligations and all model terms before bundling or redistributing.  
+References:
+- https://github.com/scraed/LanPaint
+- https://comfy.org/cloud/supported-nodes/LanPaint/
+
+### Mobile inference: possible for selected small models, not large video diffusion
+
+ONNX Runtime supports Android execution through CPU, XNNPACK and NNAPI. Performance depends on the phone, model graph, quantization and operator coverage. Android's NNAPI has been deprecated in Android 15; Android recommends considering alternatives for performance-critical workloads. This means a mobile AI path should be experimental and capability-tested, not assumed to be accelerated on every handset.
+
+RIFE ncnn Vulkan is an inference implementation for frame interpolation, but its upstream release instructions focus on desktop operating systems and do not establish a ready-to-install Android APK integration. Real-ESRGAN ncnn Vulkan is another promising native path, but Android ARM64/Vulkan packaging, device-driver compatibility, memory use and performance need an explicit build and device test.
+
+**Decision:** do not add heavyweight model dependencies to the Android APK yet. Prototype one quantized background-removal or image-restoration model with ONNX Runtime CPU/XNNPACK first; treat NNAPI/Vulkan as optional accelerators. For RIFE/Real-ESRGAN, use a dedicated Android NDK/ncnn build only after a real target-device benchmark.  
+References:
+- https://onnxruntime.ai/docs/tutorials/mobile/
+- https://onnxruntime.ai/docs/execution-providers/NNAPI-ExecutionProvider.html
+- https://developer.android.com/ndk/guides/neuralnetworks/
+- https://github.com/nihui/rife-ncnn-vulkan
+- https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan
+
+### Video2X: useful orchestration, licensing caution
+
+Video2X combines video super-resolution and interpolation backends, including ncnn-based tools such as RIFE and Real-ESRGAN. Its upstream project is AGPL-3.0 and its dependency table contains separate licences. This is useful as a reference or separately hosted service, but adopting it into a distributed combined app requires a deliberate AGPL compliance review.
+
+**Decision:** do not embed Video2X into the Android APK. Prefer calling a separately deployed worker or integrating compatible permissively licensed components individually after legal review.  
+Reference: https://github.com/k4yt3x/video2x
+
+### Free GPU notebooks: fallback only, never a promise
+
+Google Colab's free tier may provide GPUs, but availability and usage limits are dynamic and not guaranteed. Runtime lifetimes, idle timeouts and accelerator availability vary. It is useful for manual experiments and short user-started jobs, not a dependable always-on backend or unattended production queue.
+
+**Decision:** keep the Colab notebook as an optional manual launch path. Clearly explain that users may receive CPU-only runtime or no GPU, and that a session can terminate. Do not build app reliability around a free notebook remaining online.  
+Reference: https://research.google.com/colaboratory/faq.html
+
+## Current repository assessment
+
+- The studio has a local Canvas image editor, browser FFmpeg.wasm GIF/MP4 processing, Android native MP4 export, AI Horde image-to-image and legacy ComfyUI image-to-image.
+- The Android and PWA copies of the studio assets must remain byte-identical; CI checks this.
+- The current ComfyUI starter workflow is an image-to-image graph and expects a checkpoint filename that exists on the configured ComfyUI server.
+- The current AI Horde path supports still-image image-to-image only. It does not implement temporal video inpainting, video outpainting, or object tracking.
+- The experimental Agnes backend is not connected to the editor and is not a free/open-source inference path.
+- The project source licence is not yet declared. Do not assume that the collection of third-party forks grants redistribution rights for a combined binary.
+
+## Integration roadmap, ordered by value and feasibility
+
+| Priority | Feature | Preferred implementation | Why |
+|---|---|---|---|
+| P0 | Reliable local editing/export | Existing Canvas + Android Media3/MediaCodec + FFmpeg.wasm fallback | Works without cloud, GPU or account. |
+| P1 | AI image-to-image reliability | Harden AI Horde request validation, queue display, timeout/cancel and output verification | Uses volunteer compute without a card; already partly integrated. |
+| P1 | ComfyUI connection diagnostics | Test endpoint without uploading media; discover features and model/node availability | Reduces failed uploads and avoids unnecessary data transfer. |
+| P2 | Image inpainting/outpainting | ComfyUI API workflow with mask upload and LanPaint/standard inpaint node templates | Best controllable route for object removal and generative fill. |
+| P2 | Background removal | Benchmark rembg/ONNX model on CPU/XNNPACK; optional server fallback | More bounded than diffusion and potentially practical on-device. |
+| P3 | Photo/frame restoration | Real-ESRGAN or GFPGAN as remote workflow first; then device benchmark | Good visible quality gains; model/runtime compatibility needs testing. |
+| P3 | Frame interpolation | RIFE remote workflow first; optional ncnn Vulkan native build later | Video processing is compute-intensive and needs careful frame/audio muxing. |
+| P4 | Video object removal/outpainting | ProPainter/DiffuEraser/VideoPainter or LanPaint workflows on a remote GPU | Temporal consistency and VRAM requirements make this unsuitable for the phone. |
+| P5 | Text/image-to-video generation | LTX-Video, Wan or Hunyuan via remote GPU only | Highest compute, model licence and hosting uncertainty. |
+
+## Security, privacy and reliability requirements
+
+- A provider connection test must not upload media.
+- Before each upload, display the provider, exact host, file name/type/size, purpose and retention/privacy notice; require a separate affirmative consent for that job.
+- Do not send private or sensitive images to community workers.
+- Use HTTPS for remote hosts. Permit HTTP only for explicit localhost/private-LAN self-hosting.
+- Do not put API tokens in APK resources, JavaScript source, Git history, URLs, logs or crash reports.
+- Reject URL credentials and unexpected URL schemes; do not build an open proxy or fetch arbitrary callback URLs.
+- Validate MIME type, dimensions, duration, frame count, upload size and output size before processing.
+- Treat workflow JSON and custom nodes as user-controlled server configuration. Never install custom nodes or model files automatically.
+- Preserve the source file; save outputs separately and verify their MIME type and size.
+- Make jobs resumable where possible. Persist provider, remote job ID, timestamps and status, but never raw credentials.
+- Make cancellation truthful: if the provider does not support cancelling an active job, explain that local polling can stop but remote work may continue.
+- Keep CI independent of GPU availability. GPU integration tests should be manual/optional and clearly labelled.
+
+## Research references
+
+- ComfyUI server API routes: https://github.com/Comfy-Org/docs/blob/main/development/comfyui-server/comms_routes.mdx
+- Comfy API v2 contract: https://github.com/Comfy-Org/docs/blob/main/openapi-v2.yaml
+- Comfy API v2 SDK design: https://github.com/Comfy-Org/docs/blob/main/development/api-development/sdks-design.mdx
+- Comfy API proxy: https://github.com/Comfy-Org/docs/blob/main/development/comfyui-server/api-proxy.mdx
+- AI Horde integration: https://github.com/Haidra-Org/AI-Horde/blob/main/README_integration.md
+- AI Horde image-to-image: https://aihorde.net/docs/image/settings/img2img/
+- LanPaint: https://github.com/scraed/LanPaint
+- ONNX Runtime Android: https://onnxruntime.ai/docs/tutorials/mobile/
+- Android NNAPI deprecation: https://developer.android.com/ndk/guides/neuralnetworks/
+- RIFE ncnn Vulkan: https://github.com/nihui/rife-ncnn-vulkan
+- Real-ESRGAN ncnn Vulkan: https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan
+- Video2X licence/dependencies: https://github.com/k4yt3x/video2x
+- Google Colab resource limits: https://research.google.com/colaboratory/faq.html
