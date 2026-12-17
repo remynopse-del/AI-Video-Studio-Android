@@ -31,7 +31,7 @@ def main():
     ap.add_argument("--dance-start", type=float, default=15.6)
     ap.add_argument("--dance-end", type=float, default=20.6)
     ap.add_argument("--outro-start", type=float, default=20.6)
-    ap.add_argument("--subject-scale", type=float, default=1.10)
+    ap.add_argument("--subject-scale", type=float, default=1.45)
     ap.add_argument("--canvas-area-factor", type=float, default=3.0)
     args = ap.parse_args()
 
@@ -65,12 +65,12 @@ def main():
         )
         chains.append(
             f"[{label}bgsrc]scale={ow}:{oh}:force_original_aspect_ratio=increase,"
-            f"crop={ow}:{oh},boxblur=20:2,eq=brightness=-0.04[{label}bg]"
+            f"crop={ow}:{oh},boxblur=20:2,eq=brightness=-0.07[{label}bg]"
         )
         chains.append(
             f"[{label}fgsrc]scale={fw}:{fh}:flags=lanczos,"
-            f"eq=contrast=1.10:brightness=0.02,"
-            f"unsharp=5:5:0.55:5:5:0.0[{label}fg]"
+            f"eq=contrast=1.12:brightness=0.04,"
+            f"unsharp=5:5:0.60:5:5:0.0[{label}fg]"
         )
         chains.append(
             f"[{label}bg][{label}fg]overlay=(W-w)/2:(H-h)/2,setsar=1[{label}v]"
