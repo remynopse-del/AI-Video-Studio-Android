@@ -175,3 +175,14 @@ Official compatibility references:
 - Cancellation endpoint and integration recommendations: https://github-wiki-see.page/m/Haidra-Org/AI-Horde/wiki/Integration-Guide
 
 Model/worker availability changes continuously. The app does not hardcode a model that might not exist or be available; users should understand that anonymous priority is low and that an online worker count does not guarantee a compatible inpainting worker.
+
+## AI Horde canvas outpainting implementation (2026-12-17)
+
+The mask editor now includes canvas expansion presets (25%, 50% or 100% added on every side). It centers the resized original image on a larger canvas, marks the new border white in the mask, and leaves the original image area transparent in the mask overlay. On submission it sends the expanded source image and matching WebP mask with `source_processing: "outpainting"`. Without expansion, the same painted-mask workflow sends `source_processing: "inpainting"`. The API schema explicitly supports both modes and the same optional base64 WebP mask field.
+
+Output dimensions are aligned to 64-pixel increments and capped at 3072 pixels per side. Expansion is centered and preserves the source image's resized dimensions rather than stretching it to fill the larger canvas. The model must infer the added scene; large expansions are less reliable, so smaller steps are recommended. Worker/model compatibility varies, especially for masked modes.
+
+References:
+- AI Horde outpainting instructions: https://horde.stablehorde.net/docs/image/settings/outpainting/
+- Source modes and model-family compatibility: https://aihorde.net/docs/image/settings/source/
+- API `source_mask` schema: https://horde-sdk.readthedocs.io/en/latest/reference/api/horde_sdk/ai_horde_api/apimodels/generate/async_/
