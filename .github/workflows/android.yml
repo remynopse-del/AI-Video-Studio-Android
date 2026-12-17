@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, dance-clip-enhancement-2026-12 ]
   workflow_dispatch:
 
 permissions:
