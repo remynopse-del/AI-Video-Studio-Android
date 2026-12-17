@@ -16,6 +16,10 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.webkit.WebViewAssetLoader
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -32,7 +36,7 @@ class MainActivity : ComponentActivity() {
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingBytes: ByteArray? = null
     private var pendingNativeFile: File? = null
-    private var selectedMediaUri: Uri? = null
+    @Volatile private var selectedMediaUri: Uri? = null
     private var savePromptLaunched = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,33 +54,42 @@ class MainActivity : ComponentActivity() {
             ?: getSharedPreferences("media_selection", MODE_PRIVATE).getString("selected_uri", null)?.let(Uri::parse)
         createDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
             val bytes = pendingBytes
-            val file = pendingNativeFile ?: getSharedPreferences("media_selection", MODE_PRIVATE).getString("pending_native_output", null)?.let(::File)
+            val file = pendingNativeFile ?: getSharedPreferences("media_selection", MODE_PRIVATE)
+                .getString("pending_native_output", null)?.let(::File)
             pendingBytes = null
-            savePromptLaunched = false
-            var saved = false
-            if (uri != null) {
-                try {
-                    val output = contentResolver.openOutputStream(uri) ?: throw IOException("The document provider did not open an output stream.")
-                    output.use {
-                        when {
-                            bytes != null -> it.write(bytes)
-                            file != null && file.isFile -> file.inputStream().use { input -> input.copyTo(it) }
-                            else -> throw IOException("The completed export is no longer available.")
-                        }
-                    }
-                    saved = true
-                } catch (error: Exception) {
-                    notifyWeb("Could not save the export: ${error.message ?: "storage error"}.")
-                }
-            }
-            if (saved) {
-                file?.delete()
-                pendingNativeFile = null
-                getSharedPreferences("media_selection", MODE_PRIVATE).edit().remove("pending_native_output").apply()
-                notifyWeb("Export saved.")
-            } else {
+            if (uri == null) {
+                savePromptLaunched = false
                 pendingNativeFile = file
                 notifyWeb(if (file?.isFile == true) "Export ready to save. Tap Save completed export when ready." else "Export save cancelled.")
+            } else {
+                lifecycleScope.launch {
+                    val error = withContext(Dispatchers.IO) {
+                        try {
+                            val output = contentResolver.openOutputStream(uri)
+                                ?: throw IOException("The document provider did not open an output stream.")
+                            output.use {
+                                when {
+                                    bytes != null -> it.write(bytes)
+                                    file != null && file.isFile -> file.inputStream().use { input -> input.copyTo(it, 131072) }
+                                    else -> throw IOException("The completed export is no longer available.")
+                                }
+                            }
+                            null
+                        } catch (failure: Exception) {
+                            failure.message ?: "storage error"
+                        }
+                    }
+                    savePromptLaunched = false
+                    if (error == null) {
+                        file?.delete()
+                        pendingNativeFile = null
+                        getSharedPreferences("media_selection", MODE_PRIVATE).edit().remove("pending_native_output").apply()
+                        notifyWeb("Export saved.")
+                    } else {
+                        pendingNativeFile = file
+                        notifyWeb("Could not save the export: " + error + ". The private copy is retained; tap Save completed export to retry.")
+                    }
+                }
             }
         }
 
@@ -93,6 +106,18 @@ class MainActivity : ComponentActivity() {
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
                     assetLoader.shouldInterceptRequest(request.url)
+
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val url = request.url
+                    val trustedAppAsset = url.scheme == "https" &&
+                        url.host == "appassets.androidplatform.net" &&
+                        (url.path?.startsWith("/assets/") == true)
+                    if (trustedAppAsset) return false
+                    if (request.isForMainFrame && (url.scheme == "https" || url.scheme == "http")) {
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
+                    }
+                    return true
+                }
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onShowFileChooser(

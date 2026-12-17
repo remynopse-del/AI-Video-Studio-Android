@@ -52,7 +52,7 @@ class NativeExportWorker(appContext: Context, params: WorkerParameters) : Corout
                 effects.add(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT))
             }
             val bytes = if (targetMb > 0) (targetMb * 1_000_000).toLong() else 0L
-            val bitrate = if (bytes > 0) ((((bytes * 8.0 * .90) / ((end-start)/1000.0)) - if (mute) 0 else 128_000.0).toLong().coerceIn(150_000,20_000_000)).toInt() else null
+            val bitrate = if (bytes > 0) ((((bytes * 8.0 * .90) / ((end-start)/1000.0)) - if (mute) 0.0 else 128_000.0).toLong().coerceIn(150_000,20_000_000)).toInt() else null
             val clipping = MediaItem.ClippingConfiguration.Builder().setStartPositionMs(start).setEndPositionMs(end).build()
             val edited = EditedMediaItem.Builder(MediaItem.Builder().setUri(uri).setClippingConfiguration(clipping).build())
                 .setRemoveAudio(mute).setEffects(Effects(emptyList(), effects)).build()
@@ -88,7 +88,7 @@ class NativeExportWorker(appContext: Context, params: WorkerParameters) : Corout
             while (!done.isCompleted) {
                 delay(1000)
                 val holder=ProgressHolder()
-                val p=withContext(Dispatchers.Main.immediate) { if(transformer.getProgress(holder)==Transformer.PROGRESS_STATE_AVAILABLE) holder.progress else -1 }
+                val p=withContext(Dispatchers.Main.immediate) { runCatching { if(transformer.getProgress(holder)==Transformer.PROGRESS_STATE_AVAILABLE) holder.progress else -1 }.getOrDefault(-1) }
                 if(p>=0) {
                     setProgress(androidx.work.Data.Builder().putInt(KEY_PROGRESS,p).build())
                     setForeground(foregroundInfo(p,"Exporting video · "+p+"%"))
