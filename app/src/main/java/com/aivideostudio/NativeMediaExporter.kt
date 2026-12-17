@@ -58,6 +58,19 @@ class NativeMediaExporter(
             onFailure("Choose a valid trim range of 40 seconds or less.")
             return
         }
+        if (outputWidth != 0 && outputWidth !in 256..1920) {
+            onFailure("Output width must be between 256 and 1920 pixels.")
+            return
+        }
+        if (!targetSizeMb.isFinite() || (targetSizeMb != 0.0 && targetSizeMb !in 1.0..500.0)) {
+            onFailure("Target size must be 1–500 MB, or blank for no target.")
+            return
+        }
+        val sourceDurationMs = readVideoDuration(uri)
+        if (sourceDurationMs != null && endMs > sourceDurationMs + 250L) {
+            onFailure("Trim end exceeds the source video duration.")
+            return
+        }
 
         val videoEffects = mutableListOf<androidx.media3.common.Effect>()
         if (outputWidth > 0) {
@@ -155,6 +168,18 @@ class NativeMediaExporter(
             outputFile = null
             output.delete()
             onFailure("Could not start native export: ${error.message}")
+        }
+    }
+
+    private fun readVideoDuration(uri: Uri): Long? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(appContext, uri)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+        } catch (_: Exception) {
+            null
+        } finally {
+            retriever.release()
         }
     }
 
