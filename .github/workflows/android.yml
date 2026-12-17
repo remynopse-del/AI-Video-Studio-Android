@@ -14,7 +14,9 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Validate editor JavaScript\n        run: node --check app/src/main/assets/studio/app.js && node --check studio/app.js\n      - name: Set up JDK 17
+      - name: Validate editor JavaScript
+        run: node --check app/src/main/assets/studio/app.js && node --check studio/app.js
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
