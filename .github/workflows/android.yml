@@ -38,7 +38,7 @@ jobs:
       - name: Validate Colab launcher notebook
         run: python -c "import json; n=json.load(open('colab/Open_Media_Studio_ComfyUI_GPU.ipynb')); c=next(c for c in n['cells'] if c['cell_type']=='code' and 'pip' in ''.join(c['source'])); assert ''.join(c['source']).lstrip().startswith('import os, subprocess, pathlib, sys, time'), 'Colab setup imports must precede subprocess usage'"
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
